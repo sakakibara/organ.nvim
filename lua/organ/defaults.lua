@@ -468,6 +468,10 @@ return {
     -- (`:Org schedule` / `:Org deadline` with the time field).  The
     -- hour segment always steps by 1.
     time_step_minutes = 5,
+    -- Emacs `org-read-date-prefer-future`: a typed date without a year
+    -- that has already gone by means the next one; "time" does the same
+    -- for a time alone.
+    read_date_prefer_future = true,
   },
 
   backlinks = {

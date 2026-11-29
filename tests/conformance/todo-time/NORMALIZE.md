@@ -49,7 +49,7 @@ Operations:
 | `set-effort` | `call-interactively org-set-effort` | `property.set_effort_interactive` (`:Org set_effort`) |
 | `columns` / `columns-global` | `org-columns` at point / for the whole buffer, then `org-columns-quit` | `:Org columns` at point / on line 1 |
 | `duration S` | `org-duration-to-minutes` | `effort.parse` |
-| `read-date INPUT` | `(org-read-date nil t INPUT nil DEFAULT)` | `capture.date_answer.parse(INPUT, now)` |
+| `read-date INPUT` | `(org-read-date nil t INPUT nil DEFAULT)` | `date_read.parse(INPUT, now, DEFAULT)` |
 | `timer` | `org-timer-set-timer`, answered from `INPUT` | `timer.start(INPUT)` |
 
 ## Output

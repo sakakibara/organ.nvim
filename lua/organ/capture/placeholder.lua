@@ -21,7 +21,7 @@ end
 -- passed through verbatim with a warning rather than resolved to today,
 -- which would look right and be wrong.  Returns (text, warning).
 local function answer_timestamp(answer, now, upper, inactive)
-  local parsed = require("organ.capture.date_answer").parse(answer, now or os.time())
+  local parsed = require("organ.date_read").parse(answer, now or os.time())
   if not parsed then
     return answer, string.format("capture: unrecognised date %q written as typed", answer)
   end

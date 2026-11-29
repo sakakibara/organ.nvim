@@ -1,10 +1,12 @@
--- Parse an answer typed at the `%^t`-family capture date prompt.
+-- Read an answer typed at a date prompt, as `org-read-date-analyze`.
 --
 -- The accepted forms are the ones the org manual documents for the
 -- date/time prompt: absolute dates, month and weekday names, ISO week
 -- dates, relative offsets, clock times and time ranges.  An answer
 -- matching none of them yields nil so the caller can report it instead
--- of writing a date that merely looks right.
+-- of writing a date that merely looks right.  Fields the answer leaves
+-- out come from a default time (the stamp being changed), except where
+-- the prompt's prefer-future rules take them from now.
 
 local M = {}
 
@@ -53,13 +55,32 @@ local WEEKDAYS = {
   saturday = 6,
 }
 
-local OFFSET_UNITS = { d = "day", w = "week", m = "month", y = "year", h = "hour" }
+local UNITS = { h = true, d = true, w = true, m = true, y = true }
 
-local function full_year(n, digits)
-  if digits > 2 then
+-- A two-digit year after `-`, `/` or an ISO week, as
+-- `org-small-year-to-year`: within the next 30 years, else the past.
+local function small_year(n, now_year)
+  if n >= 100 then
     return n
   end
-  return n < 69 and 2000 + n or 1900 + n
+  local century = math.floor(now_year / 100)
+  local offset = n - now_year % 100
+  if offset > 30 then
+    return (century - 1) * 100 + n
+  elseif offset > -70 then
+    return century * 100 + n
+  end
+  return (century + 1) * 100 + n
+end
+
+-- A bare year or one after a month name, as `parse-time-string`.
+local function parse_time_year(n)
+  if n <= 49 then
+    return 2000 + n
+  elseif n <= 110 then
+    return 1900 + n
+  end
+  return n
 end
 
 local function weekday_of(y, m, d)
@@ -153,15 +174,15 @@ local function date_spec(tok)
   end
   local a, b, c = tok:match("^(%d+)%-(%d+)%-(%d+)$")
   if a then
-    return full_year(tonumber(a), #a), tonumber(b), tonumber(c)
+    return tonumber(a), tonumber(b), tonumber(c)
   end
   a, b, c = tok:match("^(%d+)/(%d+)/(%d+)$")
   if a then
-    return full_year(tonumber(c), #c), tonumber(a), tonumber(b)
+    return tonumber(c), tonumber(a), tonumber(b)
   end
   a, b, c = tok:match("^(%d+)%.(%d+)%.(%d+)$")
   if a then
-    return full_year(tonumber(c), #c), tonumber(b), tonumber(a)
+    return tonumber(c), tonumber(b), tonumber(a)
   end
   a, b = tok:match("^(%d+)%.(%d+)%.?$")
   if a then
@@ -197,28 +218,29 @@ local function week_spec(tok)
   if d == 0 then
     d = 7
   end
-  return y and full_year(tonumber(y), #y), tonumber(w), d
+  return y and tonumber(y), tonumber(w), d
 end
 
--- Leading `+`/`-`/`++`/`--` offset: a count plus either a unit letter
--- (d, w, m, y, h) or a weekday name.  A bare sign means one day.
-local function offset_spec(tok)
-  local sign, count, word = tok:match("^([+-][+-]?)(%d*)(%a*)$")
-  if not sign then
+-- A relative date as the answer's first token (`org-read-date-get-relative`):
+-- up to two signs, a count, and a unit letter or weekday name.  It is
+-- one only with a sign or a weekday.  Returns { n, unit, weekday,
+-- dir, from_default } or false when it is none; nil when it is a
+-- malformed one.
+local function relative_spec(tok)
+  local sign, count, word = tok:match("^([+-]?[+-]?)(%d*)(%a*)$")
+  if not sign or (sign == "" and not WEEKDAYS[word]) then
+    return false
+  end
+  if word ~= "" and not UNITS[word] and not WEEKDAYS[word] then
     return nil
   end
-  local n = tonumber(count) or 1
-  local dir = sign:sub(1, 1) == "-" and -1 or 1
-  if word == "" then
-    return { unit = "day", n = n * dir }
-  end
-  if OFFSET_UNITS[word] then
-    return { unit = OFFSET_UNITS[word], n = n * dir }
-  end
-  if WEEKDAYS[word] then
-    return { unit = "weekday", weekday = WEEKDAYS[word], n = math.max(n, 1), dir = dir }
-  end
-  return nil
+  return {
+    n = tonumber(count) or 1,
+    unit = UNITS[word] and word or (word == "" and "d" or nil),
+    weekday = WEEKDAYS[word],
+    dir = sign:sub(-1) == "-" and -1 or 1,
+    from_default = #sign == 2,
+  }
 end
 
 -- Classify the whitespace-separated tokens of an answer.  Returns nil
@@ -268,147 +290,198 @@ local function classify(tokens)
   return f
 end
 
--- Turn a date-prompt answer into a concrete time.  Returns
--- { time = <os.time value>, with_time = <bool>, end_hm = <"HH:MM"|nil> }
--- or nil when the answer matches no accepted form.
-function M.parse(answer, now)
-  local s = vim.trim(answer or "")
-  local base = os.date("*t", now)
-  local year, month, day = base.year, base.month, base.day
-  local hour, min = base.hour, base.min
-
-  if s == "" or s == "." then
-    return {
-      time = os.time({ year = year, month = month, day = day, hour = hour, min = min, sec = 0 }),
-    }
+local function prefer_future_option()
+  local v = (require("organ.buf_config").read(nil, "calendar") or {}).read_date_prefer_future
+  if v == nil then
+    return true
   end
+  return v
+end
 
+local function encode(y, mo, d, h, mi)
+  local ok, t = pcall(os.time, { year = y, month = mo, day = d, hour = h, min = mi, sec = 0 })
+  if not ok then
+    return nil
+  end
+  return t
+end
+
+--- Read a date-prompt answer.  `now` and `default` are times (`default`
+--- nil means `now`); `opts.prefer_future` (true, false or "time")
+--- defaults to `calendar.read_date_prefer_future`.  Returns { time =
+--- <os.time value>, with_time = <bool>, end_hm = <"HH:MM"|nil> }, or nil
+--- when the answer matches no accepted form.
+function M.parse(answer, now, default, opts)
+  opts = opts or {}
+  local prefer = opts.prefer_future
+  if prefer == nil then
+    prefer = prefer_future_option()
+  end
+  now = now or os.time()
+  local N = os.date("*t", now)
+  local D = os.date("*t", default or now)
+  local s = vim.trim(answer or "")
+  if s == "" then
+    return { time = encode(D.year, D.month, D.day, D.hour, D.min) }
+  end
+  if s:match("^%.$") then
+    s = "+0"
+  end
   local tokens = {}
   for tok in s:lower():gmatch("%S+") do
     tokens[#tokens + 1] = tok
   end
 
-  local offset
-  if tokens[1]:match("^[+-]") then
-    offset = offset_spec(tokens[1])
-    if not offset then
-      return nil
-    end
+  local rel = relative_spec(tokens[1])
+  if rel == nil then
+    return nil
+  end
+  if rel then
     table.remove(tokens, 1)
   end
-
   local f = classify(tokens)
   if not f then
     return nil
   end
-
-  local with_time = f.hour ~= nil
-  if with_time then
-    hour, min = f.hour, f.min
+  local dated = f.week or f.month or f.month_name or #f.nums > 0 or (rel and f.weekday)
+  if rel and dated then
+    return nil
   end
 
-  local dated = f.week or f.month or f.month_name or f.weekday or #f.nums > 0
-  -- Roll a date that has already gone by into the future, as the date
-  -- prompt does whenever the year (or the month, for a bare day) was
-  -- left out.
-  local roll
-
-  if offset then
-    if dated then
-      return nil
-    end
-    if offset.unit == "weekday" then
-      local delta = (offset.weekday - weekday_of(year, month, day)) * offset.dir % 7
-      if delta == 0 then
-        delta = 7
-      end
-      day = day + (delta + (offset.n - 1) * 7) * offset.dir
-    elseif offset.unit == "day" then
-      day = day + offset.n
-    elseif offset.unit == "week" then
-      day = day + offset.n * 7
-    elseif offset.unit == "month" then
-      month = month + offset.n
-    elseif offset.unit == "year" then
-      year = year + offset.n
-    else
-      hour = hour + offset.n
-      with_time = true
-    end
-  elseif f.week then
+  -- The fields the answer gives, as `parse-time-string` reads them.
+  local tday, tmonth, tyear, twday = nil, nil, nil, f.weekday
+  if f.week then
     if f.month_name or f.month or #f.nums > 1 or (f.week_dow and f.weekday) then
       return nil
     end
-    local wy = f.week_year
-    if not wy and f.nums[1] then
-      wy = full_year(f.nums[1].value, f.nums[1].digits)
-    end
-    local dow = f.week_dow
-    if not dow and f.weekday then
-      dow = f.weekday == 0 and 7 or f.weekday
-    end
-    year, month, day = iso_week_date(wy or base.year, f.week, dow or 1)
-    if not year then
-      return nil
+    if f.nums[1] then
+      tyear = parse_time_year(f.nums[1].value)
     end
   elseif f.month then
     if f.month_name or f.weekday or #f.nums > 0 then
       return nil
     end
-    month, day = f.month, f.day
-    if f.year_given then
-      year = f.year
-    else
-      roll = "year"
-    end
+    tmonth, tday = f.month, f.day
+    tyear = f.year and small_year(f.year, N.year)
   elseif f.month_name then
     if f.weekday or #f.nums > 2 then
       return nil
     end
-    month = f.month_name
-    if f.nums[1] then
-      day = f.nums[1].value
-    end
-    if f.nums[2] then
-      year = full_year(f.nums[2].value, f.nums[2].digits)
-    else
-      roll = "year"
-    end
-  elseif f.weekday then
-    if #f.nums > 0 then
+    tmonth = f.month_name
+    tday = f.nums[1] and f.nums[1].value
+    tyear = f.nums[2] and parse_time_year(f.nums[2].value)
+  elseif #f.nums == 1 then
+    if f.weekday then
       return nil
     end
-    local delta = (f.weekday - weekday_of(year, month, day)) % 7
-    day = day + (delta == 0 and 7 or delta)
-  elseif #f.nums == 1 then
-    local n = f.nums[1]
-    if n.value >= 1 and n.value <= 31 then
-      day = n.value
-      roll = "month"
+    local n = f.nums[1].value
+    if n >= 1 and n <= 31 then
+      tday = n
     else
-      year = full_year(n.value, n.digits)
+      tyear = parse_time_year(n)
     end
   elseif #f.nums > 1 then
     return nil
   end
 
-  if
-    roll
-    and (
-      year < base.year
-      or (year == base.year and (month < base.month or (month == base.month and day < base.day)))
-    )
-  then
-    if roll == "month" then
-      month = month + 1
+  local day = tday or D.day
+  local futurep = false
+  local month
+  if tmonth then
+    month = tmonth
+  elseif not prefer then
+    month = D.month
+  elseif tday then
+    futurep = true
+    month = day < N.day and N.month + 1 or N.month
+  else
+    month = D.month
+  end
+  local year
+  if tyear then
+    year = tyear
+  elseif not prefer then
+    year = D.year
+  elseif futurep then
+    year = (month > N.month or day >= N.day) and N.year or N.year + 1
+  elseif tmonth then
+    if month > N.month then
+      year = N.year
+    elseif month < N.month or day < N.day then
+      year = N.year + 1
     else
-      year = year + 1
+      year = N.year
     end
+  else
+    year = D.year
+  end
+  local hour, min = f.hour or D.hour, f.min or D.min
+  local with_time = f.hour ~= nil
+
+  if
+    prefer == "time"
+    and not (tday or tmonth or tyear)
+    and day == N.day
+    and month == N.month
+    and year == N.year
+    and f.hour
+    and (f.hour < N.hour or (f.hour == N.hour and f.min < N.min))
+  then
+    day = day + 1
   end
 
-  local ok, t =
-    pcall(os.time, { year = year, month = month, day = day, hour = hour, min = min, sec = 0 })
-  if not ok or not t then
+  if f.week then
+    local wy = f.week_year and small_year(f.week_year, N.year) or tyear or year
+    local dow = f.week_dow
+    if not dow and twday then
+      dow = twday == 0 and 7 or twday
+    end
+    year, month, day = iso_week_date(wy, f.week, dow or 1)
+    if not year then
+      return nil
+    end
+  elseif rel then
+    if not rel.from_default then
+      year, month, day = N.year, N.month, N.day
+    end
+    if rel.weekday then
+      local base = rel.from_default and D or N
+      local delta = (7 + rel.weekday - weekday_of(base.year, base.month, base.day)) % 7
+      if delta == 0 then
+        delta = 7
+      end
+      if rel.dir < 0 then
+        delta = delta - 7
+        if delta == 0 then
+          delta = -7
+        end
+      end
+      if rel.n > 1 then
+        delta = delta + (rel.n - 1) * 7 * rel.dir
+      end
+      day = day + delta
+    elseif rel.unit == "h" then
+      hour = hour + rel.n * rel.dir
+      with_time = true
+    elseif rel.unit == "d" then
+      day = day + rel.n * rel.dir
+    elseif rel.unit == "w" then
+      day = day + 7 * rel.n * rel.dir
+    elseif rel.unit == "m" then
+      month = month + rel.n * rel.dir
+    elseif rel.unit == "y" then
+      year = year + rel.n * rel.dir
+    end
+  elseif twday and not tday then
+    local wd1 = weekday_of(year, month, day)
+    day = day + (twday - wd1 + 7) % 7
+  end
+  if year < 100 then
+    year = year + 2000
+  end
+
+  local t = encode(year, month, day, hour, min)
+  if not t then
     return nil
   end
   return {

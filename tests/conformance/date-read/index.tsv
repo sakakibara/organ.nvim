@@ -1,0 +1,2 @@
+# Coverage rows for the date-read area (format: tests/conformance/index.tsv).
+TD-125	tests/conformance/date-read/gate.lua	pass

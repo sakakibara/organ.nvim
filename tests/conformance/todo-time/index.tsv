@@ -88,10 +88,10 @@ TD-86	unit	todo
 TD-87	todo-time:eval-range-cursor.org	pending
 TD-88	todo-time:eval-range-table.org	pending
 TD-89	unit	todo
-TD-90	todo-time:date-prompt-count-weekday.org	pending
+TD-90	todo-time:date-prompt-count-weekday.org	pass
 TD-91	todo-time:date-prompt-partial.org	pending
-TD-92	todo-time:date-prompt-prefer-future-off.org	pending
-TD-93	todo-time:date-prompt-default-time.org	pending
+TD-92	todo-time:date-prompt-prefer-future-off.org	pass
+TD-93	todo-time:date-prompt-default-time.org	pass
 TD-94	todo-time:effort-duration-forms.org	pass
 TD-95	todo-time:set-effort-key.org	pending
 TD-96	todo-time:set-effort-allowed-keyword.org	pending

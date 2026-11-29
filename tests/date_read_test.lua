@@ -3,7 +3,7 @@
 -- Expected values were taken from `emacs --batch -Q -l org` driving
 -- `org-read-date` and `org-insert-timestamp`, with today fixed at
 -- 2026-09-05 (a Saturday).
--- Run via: nvim --headless -l tests/capture_date_answer_test.lua
+-- Run via: nvim --headless -l tests/date_read_test.lua
 
 local root = vim.fn.getcwd()
 dofile(root .. "/tests/_bootstrap.lua")
@@ -107,6 +107,54 @@ do
   local got, warnings = stamp("")
   assert(got == "<2026-09-05 Sat>", ("empty -> %q"):format(got))
   assert(#warnings == 0)
+end
+
+-- 5. The default (the date being changed) and prefer-future, against
+-- `org-read-date` with now Mon 2026-05-04 09:30 and the default given.
+do
+  local dr = require("organ.date_read")
+  local now = os.time({ year = 2026, month = 5, day = 4, hour = 9, min = 30, sec = 0 })
+  local def = os.time({ year = 2026, month = 8, day = 20, hour = 7, min = 15, sec = 0 })
+  local today14 = os.time({ year = 2026, month = 5, day = 4, hour = 14, min = 0, sec = 0 })
+  local function read(answer, default, prefer)
+    local r = dr.parse(answer, now, default, { prefer_future = prefer == nil and true or prefer })
+    return r and os.date("%Y-%m-%d %H:%M", r.time) .. (r.with_time and " T" or " -") or "refused"
+  end
+  local cases = {
+    { "", def, nil, "2026-08-20 07:15 -" },
+    { ".", def, nil, "2026-05-04 07:15 -" },
+    { "++3", def, nil, "2026-08-23 07:15 -" },
+    { "+3", def, nil, "2026-05-07 07:15 -" },
+    { "fri", def, nil, "2026-05-08 07:15 -" },
+    { "++fri", def, nil, "2026-08-21 07:15 -" },
+    { "2fri", def, nil, "2026-05-15 07:15 -" },
+    { "+-3", def, nil, "2026-08-17 07:15 -" },
+    { "10:00 fri", def, nil, "2026-08-21 10:00 T" },
+    { "10:00 thu", def, nil, "2026-08-20 10:00 T" },
+    { "fri 10:00", def, nil, "2026-05-08 10:00 T" },
+    { "3pm", def, nil, "2026-08-20 15:00 T" },
+    { "+2h", today14, nil, "2026-05-04 16:00 T" },
+    { "10", def, nil, "2026-05-10 07:15 -" },
+    { "3", def, nil, "2026-06-03 07:15 -" },
+    { "3", def, false, "2026-08-03 07:15 -" },
+    { "8:00", today14, "time", "2026-05-05 08:00 T" },
+    {
+      "8:00",
+      os.time({ year = 2026, month = 5, day = 8, hour = 14, min = 0 }),
+      "time",
+      "2026-05-08 08:00 T",
+    },
+    { "56", def, nil, "1956-08-20 07:15 -" },
+    { "jun 15 56", def, nil, "1956-06-15 07:15 -" },
+    { "5/30/56", def, nil, "2056-05-30 07:15 -" },
+    { "5/30/60", def, nil, "1960-05-30 07:15 -" },
+    { "5/30/2050", def, nil, "2050-05-30 07:15 -" },
+    { "tomorrow", def, nil, "refused" },
+  }
+  for _, c in ipairs(cases) do
+    local got = read(c[1], c[2], c[3])
+    assert(got == c[4], ("%q (prefer %s) -> %s, want %s"):format(c[1], tostring(c[3]), got, c[4]))
+  end
 end
 
 io.write("capture date answer ok\n")

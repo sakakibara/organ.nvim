@@ -376,8 +376,10 @@ Capture                                                 *organ-config-capture*
      `%^t`       Prompt for a date.  Accepts relative offsets (`+1w`, `-3d`),
                  weekday and month names (`fri`, `sep 15`), `M/D`, `D.M.Y`,
                  ISO week dates (`2026-W12-3`), clock times and time ranges
-                 (`8:00-10:00`).  A month and day already past roll to next
-                 year.  `%^T` adds the time, `%^u` and `%^U` write the
+                 (`8:00-10:00`).  A day or month already past rolls forward
+                 (|organ-config-calendar-read_date_prefer_future|); a
+                 two-digit year reads as Org reads it (`5/30/60` is 1960).
+                 `%^T` adds the time, `%^u` and `%^U` write the
                  inactive form.  An answer that cannot be read is left in
                  place and reported, not resolved to today.
      `%<format>` Date formatted with `os.date(format)`
@@ -1081,6 +1083,15 @@ Calendar                                               *organ-config-calendar*
     input.  The hour segment always steps by 1.  The step of
     |:Org-increment| on a timestamp is a separate key,
     |organ-config-timestamp-rounding_minutes|.
+
+                               *organ-config-calendar-read_date_prefer_future*
+    `calendar.read_date_prefer_future` (`true`, `false` or `"time"`,
+    default: `true`)
+    Emacs `org-read-date-prefer-future`.  With `true` a typed date
+    without a year (or a day without a month) that has already gone by
+    means the next one (`1/1` is next January 1st); with `false` the
+    missing fields come from the date being changed; with `"time"` a
+    time alone that has already gone by today also means tomorrow.
 
     Time field: <Tab> moves focus between the day grid and the time
     field.  In the time field: `0`-`9` set the focused segment,

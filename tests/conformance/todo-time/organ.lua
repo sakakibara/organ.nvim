@@ -154,8 +154,8 @@ local function columns()
 end
 
 local function read_date(input)
-  local da = require("organ.capture.date_answer")
-  local r = da.parse(input, os.time())
+  local da = require("organ.date_read")
+  local r = da.parse(input, os.time(), ctx.default)
   local shown = input == "" and "<EMPTY>" or input
   if not r then
     log("read-date %s -> unrecognised", shown)
@@ -356,6 +356,7 @@ local function render(path, option)
     inputs = values(header, "INPUT"),
     keys = values(header, "KEYS")[1] or "",
     refused = false,
+    default = values(header, "DEFAULT")[1] and iso_to_time(values(header, "DEFAULT")[1]),
   }
   state.ctx = ctx
   -- luacheck: push ignore 122
