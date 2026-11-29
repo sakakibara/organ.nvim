@@ -165,6 +165,11 @@ local function editable_cookies(p)
   end
   if first.kind == "repeater" and first.mark == "+" and first.u ~= "h" then
     rep = first
+    if first.habit or first.filter then
+      -- The regexp's repeater group stops before them, so the warning
+      -- group cannot follow.
+      return rep, nil
+    end
     i = 2
   end
   local nxt = p.cookies[i]
@@ -200,6 +205,16 @@ function M.unit(p, col)
     return "day"
   end
   local base = p.minute and p.minute.e or (p.weekday and p.weekday.e)
+  local first = p.cookies[1]
+  if not base and first and first.b == p.day.e and first.mark:sub(1, 1) == "." then
+    -- Emacs's weekday group takes the `.` of a `.+` cookie that follows
+    -- the date directly.
+    local dot = first.number.b - #first.mark
+    if col <= dot + 1 then
+      return "day"
+    end
+    return "none"
+  end
   if not base or col <= base then
     return "day"
   end

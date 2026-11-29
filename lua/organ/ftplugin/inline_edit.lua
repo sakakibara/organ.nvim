@@ -23,7 +23,7 @@ function M.attach(bufnr)
       silent = true,
       desc = desc,
       callback = function()
-        require("organ.inline_edit").dispatch(direction)
+        require("organ.inline_edit").dispatch(direction, vim.v.count)
       end,
     })
   end

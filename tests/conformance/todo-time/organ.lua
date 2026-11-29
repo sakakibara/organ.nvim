@@ -65,6 +65,9 @@ local OPTIONS = {
   ["planning-indent-flush"] = function(cfg)
     cfg.todo.planning_indent = 0
   end,
+  ["shift-month-overflow"] = function(cfg)
+    cfg.inline_edit.month_overflow = true
+  end,
 }
 
 local function parse_case(path)

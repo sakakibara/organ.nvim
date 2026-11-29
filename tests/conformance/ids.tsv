@@ -343,7 +343,7 @@ ED-69	FIX	8.6	emacs
 ED-70	FIX	8.6	emacs
 ED-71	FIX	8.6	emacs
 ED-72	FIX	8.6	emacs
-ED-73	FIX	F.3	emacs
+ED-73	KEEP+OPT	F.3	emacs
 ED-74	FIX	F.3	emacs
 ED-75	FIX	F.3	emacs
 ED-76	FIX	F.3	emacs
@@ -880,6 +880,10 @@ TD-115	FIX	8.5	emacs
 TD-116	KEEP+FIX	8.5	emacs
 TD-117	KEEP+FIX	8.5	organ-target
 TD-118	FIX	8.5	emacs
+TD-119	FIX	F.3	organ-target
+TD-120	FIX	F.3	organ-target
+TD-121	FIX	F.3	organ-target
+TD-122	FIX	F.3	organ-target
 XT-1	FIX	3.6	emacs
 XT-2	FIX	3.6	emacs
 XT-3	FIX	3.6	emacs

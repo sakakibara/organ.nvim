@@ -288,17 +288,8 @@ tempo-upper-I.org	ED-70	TRANSITIONAL	1	 * H\n-#+include: "include.org" \n+<I
 tempo-upper-I.org	ED-70	TRANSITIONAL	1	 --- point\n-2:25\n+2:2
 tempo-upper-L.org	ED-70	TRANSITIONAL	1	 * H\n-#+latex: \n+<L
 tempo-upper-L.org	ED-70	TRANSITIONAL	1	 --- point\n-2:9\n+2:2
-timestamp-down-minute.org	ED-74	TRANSITIONAL	1	^\n-x <2026-05-04 Mon 10:00>\n+x <2026-05-04 Mon 10:02>
-timestamp-up-close-bracket.org	ED-75	TRANSITIONAL	1	^\n-x [2026-05-04 Mon]\n+x <2026-05-05 Tue>
-timestamp-up-leap-year.org	ED-73	TRANSITIONAL	1	^\n-x <2025-03-01 Sat>\n+x <2025-02-28 Fri>
-timestamp-up-minute.org	ED-74	TRANSITIONAL	1	^\n-x <2026-05-04 Mon 10:05>\n+x <2026-05-04 Mon 10:04>
-timestamp-up-month-end.org	ED-73	TRANSITIONAL	1	^\n-x <2026-03-03 Tue>\n+x <2026-02-28 Sat>
-timestamp-up-open-bracket.org	ED-75	TRANSITIONAL	1	^\n-x [2026-05-04 Mon]\n+x <2026-05-05 Tue>
-timestamp-up-repeater-mark.org	ED-76	TRANSITIONAL	1	^\n-x <2026-05-04 Mon .+1w>\n+x <2026-05-05 Tue .+1w>
-timestamp-up-repeater-number.org	ED-76	TRANSITIONAL	1	^\n-x <2026-05-04 Mon +2w>\n+x <2026-05-05 Tue +1w>
-timestamp-up-repeater-unit.org	ED-76	TRANSITIONAL	1	^\n-x <2026-05-04 Mon +1m>\n+x <2026-05-05 Tue +1w>
-timestamp-up-warning-after-repeater.org	ED-76	TRANSITIONAL	1	^\n-x <2026-05-04 Mon 10:00 +1d -2w>\n+x <2026-05-05 Tue 10:00 +1d -2d>
-timestamp-up-warning-unit.org	ED-76	TRANSITIONAL	1	^\n-DEADLINE: <2026-05-04 Mon -3w>\n+DEADLINE: <2026-05-05 Tue -3d>
+timestamp-up-leap-year.org	ED-73	KEEP	1	^\n-x <2025-03-01 Sat>\n+x <2025-02-28 Fri>
+timestamp-up-month-end.org	ED-73	KEEP	1	^\n-x <2026-03-03 Tue>\n+x <2026-02-28 Sat>
 toggle-heading-region-items.org	ED-33	TRANSITIONAL	1	 ** a\n-** b\n+- b
 toggle-item-region-text.org	ED-33	TRANSITIONAL	1	 - line one\n-- line two\n+line two
 comment-toggle-on.org	ED-80	TRANSITIONAL	1	 --- point\n-1:32\n+1:24
@@ -353,7 +344,6 @@ sparse-occur-body.org	ED-81	KEEP	1	 --- point\n-1:2\n+1:0
 sparse-todo-keyword.org	ED-81	KEEP	1	 --- point\n-1:2\n+1:0
 sparse-todo.org	ED-81	KEEP	1	 --- point\n-1:2\n+1:0
 tempo-lower-s.org	XT-21	TRANSITIONAL	1	 --- point\n-2:12\n+3:0
-timestamp-up-diary-sexp.org	ED-83	TRANSITIONAL	1	^\n-! error
 toggle-heading-checkbox-item.org	ED-81	KEEP	1	 --- point\n-2:0\n+2:7
 toggle-heading-heading.org	ED-80	TRANSITIONAL	1	 --- point\n-2:8\n+2:11
 toggle-heading-item.org	ED-81	KEEP	1	 --- point\n-2:0\n+2:3

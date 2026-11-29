@@ -875,6 +875,17 @@ return {
     fallback_increment = nil,
     fallback_decrement = nil,
     use_dial = true,
+    -- A month or year shift past the target month's last day clamps to
+    -- that day; true overflows into the next month as Emacs does (Jan 31
+    -- plus a month is Mar 3).
+    month_overflow = false,
+  },
+
+  timestamp = {
+    -- Emacs `org-time-stamp-rounding-minutes`.  The second value is the
+    -- step of a minute shift without a count; the minute first rounds to
+    -- a multiple of it.
+    rounding_minutes = { 0, 5 },
   },
 
   property = {

@@ -47,6 +47,7 @@ local SETUPS = {
 -- Option runs: name -> settings.
 local OPTIONS = {
   ["planning-flush"] = { todo = { planning_indent = 0 } },
+  ["shift-month-overflow"] = { inline_edit = { month_overflow = true } },
 }
 
 local VIS_OPS = {

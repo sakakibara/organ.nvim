@@ -117,25 +117,17 @@ local function strip_previous(tail)
 end
 
 -- Emacs org-clock-update-time-maybe: on a closed CLOCK line, C-c C-y
--- recomputes the `=> H:MM` sum rather than reporting into the echo
--- area.  Returns the new sum, or nil when the line is not one.
+-- normalises both stamps and recomputes the signed `=> H:MM` sum rather
+-- than reporting into the echo area.  Returns the new sum, or nil when
+-- the line is not one.
 function M.update_clock_sum(bufnr, line)
   local text = vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1] or ""
-  if not text:match("^%s*CLOCK:") then
+  local new = require("organ.timestamp_shift").update_clock(text)
+  if not new then
     return nil
   end
-  local ts1, ts2, at = M.range_in(text)
-  if not ts1 then
-    return nil
-  end
-  local t1, t2 = M.to_seconds(ts1), M.to_seconds(ts2)
-  if not (t1 and t2) then
-    return nil
-  end
-  local minutes = math.floor(math.abs(t2 - t1) / 60)
-  local sum = ("%2d:%02d"):format(math.floor(minutes / 60), minutes % 60)
-  obuf.set_lines(bufnr, line - 1, line, { text:sub(1, at) .. " => " .. sum })
-  return sum
+  obuf.set_lines(bufnr, line - 1, line, { new })
+  return new:match(" => (.*)$")
 end
 
 M.commands = {

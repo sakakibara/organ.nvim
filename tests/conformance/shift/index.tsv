@@ -1,0 +1,5 @@
+# Coverage rows for the shift area (format: tests/conformance/index.tsv).
+TD-119	tests/conformance/shift/gate.lua	pass
+TD-120	tests/conformance/shift/gate.lua	pass
+TD-121	tests/conformance/shift/gate.lua	pass
+TD-122	tests/conformance/shift/gate.lua	pass

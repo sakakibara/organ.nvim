@@ -70,10 +70,10 @@ ED-69	editing:tempo-lower-c.org	pending
 ED-70	editing:tempo-upper-C.org	pending
 ED-71	editing:tempo-indented.org	pending
 ED-72	editing:structure-template-wrap-region.org	pending
-ED-73	editing:timestamp-up-month-end.org	pending
-ED-74	editing:timestamp-up-minute.org	pending
-ED-75	editing:timestamp-up-open-bracket.org	pending
-ED-76	editing:timestamp-up-repeater-unit.org	pending
+ED-73	option:shift-month-overflow	pass
+ED-74	editing:timestamp-up-minute.org	pass
+ED-75	editing:timestamp-up-open-bracket.org	pass
+ED-76	editing:timestamp-up-repeater-unit.org	pass
 ED-77	editing:priority-shiftup-no-cookie.org	pass
 ED-78	editing:priority-shiftup-numeric-range.org	pending
 ED-79	editing:format-planning-and-drawers.org	pending
@@ -81,4 +81,4 @@ XT-20	editing:priority-raise-no-cookie.org	pending
 XT-21	editing:tempo-lower-c.org	pending
 XT-22	editing:speed-key-f.org	pending
 ED-80	editing:comment-toggle-on.org	pending
-ED-83	editing:timestamp-up-diary-sexp.org	pending
+ED-83	editing:timestamp-up-diary-sexp.org	pass

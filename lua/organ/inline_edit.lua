@@ -1,223 +1,51 @@
 local M = {}
 
 local obuf = require("organ.buf")
--- Match a timestamp: <YYYY-MM-DD( DOW)?( HH:MM(-HH:MM)?)?( REPEATER)?> or [...]
--- Returns { open = "<"|"[", close = ">"|"]", year, month, day, weekday?, hour?, minute?, end_hour?, end_min?, repeater? } or nil.
-local TS_PATTERN = "([<%[])(%d%d%d%d)%-(%d%d)%-(%d%d)([^>%]]*)([>%]])"
-
-local function parse_ts(text)
-  local open, y, m, d, rest, close = text:match(TS_PATTERN)
-  if not open then
-    return nil
-  end
-  local out = {
-    open = open,
-    close = close,
-    year = tonumber(y),
-    month = tonumber(m),
-    day = tonumber(d),
-    rest = rest, -- " Sun 09:30 +1w" or similar
-  }
-  -- Parse rest: optional weekday, optional time, optional repeater.
-  local r = rest
-  local wd = r:match("^%s+(%a%a%a)%f[%A]")
-  if wd then
-    out.weekday = wd
-    r = r:gsub("^%s+%a%a%a", "", 1)
-  end
-  local h, mn = r:match("^%s+(%d%d):(%d%d)")
-  if h then
-    out.hour = tonumber(h)
-    out.minute = tonumber(mn)
-    r = r:gsub("^%s+%d%d:%d%d", "", 1)
-    local eh, em = r:match("^%-(%d%d):(%d%d)")
-    if eh then
-      out.end_hour = tonumber(eh)
-      out.end_min = tonumber(em)
-      r = r:gsub("^%-%d%d:%d%d", "", 1)
-    end
-  end
-  if r:match("%S") then
-    out.repeater = r:match("^%s*(.-)%s*$")
-  end
-  return out
-end
-
--- Find the timestamp containing (line, col) (col is 0-based).
--- Returns { start_col, end_col, ts (parsed), text (raw substring) } or nil.
-local function find_ts_at(line_text, col)
+-- The diary sexp stamp `<%%(...)>` containing 0-based `col`, if any.
+local function in_diary_sexp(line_text, col)
   local pos = 1
   while true do
-    local s = line_text:find("[<%[]%d%d%d%d%-", pos)
+    local s = line_text:find("<%%", pos, true)
     if not s then
-      return nil
+      return false
     end
-    -- Find matching close bracket
-    local open = line_text:sub(s, s)
-    local close = open == "<" and ">" or "]"
-    local e = line_text:find(close, s + 1, true)
-    if not e then
-      return nil
-    end
-    -- col is 0-based; s/e are 1-based inclusive.
+    local e = line_text:find(">", s + 3, true) or #line_text
     if col + 1 >= s and col + 1 <= e then
-      local text = line_text:sub(s, e)
-      local ts = parse_ts(text)
-      if ts then
-        return { start_col = s - 1, end_col = e, ts = ts, text = text }
-      end
+      return true
     end
     pos = e + 1
   end
 end
 
--- Identify which sub-token contains col within the timestamp.
--- Returns one of "year", "month", "day", "hour", "minute", "end_hour",
--- "end_minute", or "day" as default.
-local function sub_unit_at(line_text, range, col)
-  local s = range.start_col + 1 -- 1-based start of '<'
-  -- Layout: <YYYY-MM-DD ...
-  -- Year: cols s+1 .. s+4 (1-based positions inside the bracket)
-  -- - at s+5
-  -- Month: s+6 .. s+7
-  -- - at s+8
-  -- Day: s+9 .. s+10
-  local rel = col + 1 - s -- 0-based offset from open bracket
-  if rel >= 1 and rel <= 4 then
-    return "year"
+-- Shift the timestamp at the cursor; false when there is none.
+local function _adjust_date(bufnr, lnum, line_text, col, direction, count)
+  local cfg = require("organ.buf_config").read(nil, "timestamp") or {}
+  local steps = cfg.rounding_minutes or { 0, 5 }
+  local ie = require("organ.buf_config").read(nil, "inline_edit") or {}
+  local n = math.max(count, 1) * (direction == "inc" and 1 or -1)
+  local r = require("organ.timestamp_shift").shift(line_text, col, n, count > 0, {
+    rounding = steps[2],
+    overflow = ie.month_overflow == true,
+  })
+  if not r then
+    return false
   end
-  if rel >= 6 and rel <= 7 then
-    return "month"
-  end
-  if rel >= 9 and rel <= 10 then
-    return "day"
-  end
-  -- Past the date portion: re-scan the actual text for hour/minute positions.
-  local text = line_text:sub(s, range.end_col)
-  -- Find weekday
-  local wd_s, wd_e = text:find("%s%a%a%a%f[%A]", 11)
-  if wd_s and rel >= wd_s - 1 and rel < wd_e then
-    return "day"
-  end
-  -- Find time HH:MM
-  local h_s = text:find("%s%d%d:", 11)
-  if h_s then
-    local hour_start = h_s -- skip leading space
-    if rel >= hour_start and rel <= hour_start + 1 then
-      return "hour"
+  if r.line ~= line_text then
+    local a = 1
+    while a <= #line_text and line_text:byte(a) == r.line:byte(a) do
+      a = a + 1
     end
-    if rel >= hour_start + 3 and rel <= hour_start + 4 then
-      return "minute"
+    local ze, zn = #line_text, #r.line
+    while ze >= a and zn >= a and line_text:byte(ze) == r.line:byte(zn) do
+      ze, zn = ze - 1, zn - 1
     end
-    if text:match("^%-%d%d:%d%d", h_s + 6) then
-      if rel >= hour_start + 6 and rel <= hour_start + 7 then
-        return "end_hour"
-      end
-      if rel >= hour_start + 9 and rel <= hour_start + 10 then
-        return "end_minute"
-      end
-    end
+    obuf.set_text(bufnr, lnum - 1, a - 1, lnum - 1, ze, { r.line:sub(a, zn) })
   end
-  return "day" -- default for bracket / repeater / unknown positions
-end
-
--- Days-in-month with leap-year handling.
-local function days_in_month(y, m)
-  if m == 2 then
-    local leap = (y % 4 == 0 and y % 100 ~= 0) or (y % 400 == 0)
-    return leap and 29 or 28
+  vim.api.nvim_win_set_cursor(0, { lnum, r.col })
+  if r.message then
+    require("organ.notify").info(r.message)
   end
-  if m == 4 or m == 6 or m == 9 or m == 11 then
-    return 30
-  end
-  return 31
-end
-
-local function shift_days(ts, days)
-  local t = os.time({ year = ts.year, month = ts.month, day = ts.day, hour = 12 })
-  local nt = os.date("*t", t + days * 86400)
-  ts.year, ts.month, ts.day = nt.year, nt.month, nt.day
-end
-
--- The end of a time range wraps within the day (Emacs
--- `org-modify-ts-extra`).
-local function shift_end(ts, minutes)
-  local total = (ts.end_hour * 60 + (ts.end_min or 0) + minutes) % 1440
-  ts.end_hour, ts.end_min = math.floor(total / 60), total % 60
-end
-
-local function shift_unit(ts, unit, dir)
-  local d = dir == "inc" and 1 or -1
-  if unit == "day" then
-    shift_days(ts, d)
-  elseif unit == "month" then
-    ts.month = ts.month + d
-    if ts.month > 12 then
-      ts.month = 1
-      ts.year = ts.year + 1
-    end
-    if ts.month < 1 then
-      ts.month = 12
-      ts.year = ts.year - 1
-    end
-    local maxd = days_in_month(ts.year, ts.month)
-    if ts.day > maxd then
-      ts.day = maxd
-    end
-  elseif unit == "year" then
-    ts.year = ts.year + d
-    local maxd = days_in_month(ts.year, ts.month)
-    if ts.day > maxd then
-      ts.day = maxd
-    end
-  elseif unit == "hour" or unit == "minute" then
-    local minutes = d * (unit == "hour" and 60 or 1)
-    local total = (ts.hour or 0) * 60 + (ts.minute or 0) + minutes
-    local days = math.floor(total / 1440)
-    total = total - days * 1440
-    ts.hour, ts.minute = math.floor(total / 60), total % 60
-    if days ~= 0 then
-      shift_days(ts, days)
-    end
-    if ts.end_hour then
-      shift_end(ts, minutes)
-    end
-  elseif unit == "end_hour" then
-    shift_end(ts, d * 60)
-  elseif unit == "end_minute" then
-    shift_end(ts, d)
-  end
-  local t = os.time({ year = ts.year, month = ts.month, day = ts.day, hour = 12 })
-  ts.weekday = os.date("%a", t)
-end
-
-local function format_ts(ts)
-  local s = string.format("%s%04d-%02d-%02d", ts.open, ts.year, ts.month, ts.day)
-  if ts.weekday then
-    s = s .. " " .. ts.weekday
-  end
-  if ts.hour then
-    s = s .. string.format(" %02d:%02d", ts.hour, ts.minute or 0)
-    if ts.end_hour then
-      s = s .. string.format("-%02d:%02d", ts.end_hour, ts.end_min or 0)
-    end
-  end
-  if ts.repeater then
-    s = s .. " " .. ts.repeater
-  end
-  s = s .. ts.close
-  return s
-end
-
-local function _adjust_date(bufnr, lnum, range, direction)
-  local unit = sub_unit_at(
-    vim.api.nvim_buf_get_lines(bufnr, lnum - 1, lnum, false)[1] or "",
-    range,
-    vim.fn.col(".") - 1
-  )
-  shift_unit(range.ts, unit, direction)
-  local new_text = format_ts(range.ts)
-  obuf.set_text(bufnr, lnum - 1, range.start_col, lnum - 1, range.end_col, { new_text })
+  return true
 end
 
 -- Find a priority cookie [#X] on a headline line, or detect cursor in title region.
@@ -404,16 +232,22 @@ local function _cycle_priority(bufnr, lnum, range, direction)
   end
 end
 
-function M.dispatch(direction)
+--- `count` is the typed count (0 or nil when none); only a timestamp
+--- shift uses it.
+function M.dispatch(direction, count)
+  count = count or 0
   local bufnr = vim.api.nvim_get_current_buf()
   local lnum = vim.fn.line(".")
   local col = vim.fn.col(".") - 1
   local line_text = vim.api.nvim_buf_get_lines(bufnr, lnum - 1, lnum, false)[1] or ""
 
   -- 1. Date
-  local date_range = find_ts_at(line_text, col)
-  if date_range then
-    return _adjust_date(bufnr, lnum, date_range, direction)
+  if in_diary_sexp(line_text, col) then
+    require("organ.notify").warn("Cannot shift a diary sexp timestamp")
+    return
+  end
+  if _adjust_date(bufnr, lnum, line_text, col, direction, count) then
+    return
   end
 
   -- 2. Priority — only when the cursor is ON an existing `[#X]`

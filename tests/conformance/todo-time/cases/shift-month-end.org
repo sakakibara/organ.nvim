@@ -1,3 +1,4 @@
+#+CONFORMANCE-OPTIONS: shift-month-overflow
 #+CONFORMANCE-OP: at 2:6
 #+CONFORMANCE-OP: up
 #+CONFORMANCE-OP: at 3:1

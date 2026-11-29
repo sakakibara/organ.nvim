@@ -853,6 +853,22 @@ Inline editing                                      *organ-config-inline-edit*
         }
 <
 
+                                     *organ-config-inline-edit-month_overflow*
+    `inline_edit.month_overflow` (bool, default: `false`)
+    A month or year shift of a timestamp clamps the day to the target
+    month's last day (`<2026-01-31>` plus a month is `<2026-02-28>`).
+    `true` overflows into the next month as Emacs does (`<2026-03-03>`).
+
+------------------------------------------------------------------------------
+Timestamps                                            *organ-config-timestamp*
+
+                                     *organ-config-timestamp-rounding_minutes*
+    `timestamp.rounding_minutes` (list, default: `{ 0, 5 }`)
+    Emacs `org-time-stamp-rounding-minutes`.  The second value is the
+    step of |:Org-increment| on a timestamp's minute without a count:
+    the minute moves to the next multiple of it (`09:31` up is `09:35`,
+    down is `09:30`).  With a count the minute moves by the count.
+
 ------------------------------------------------------------------------------
 Completion                                             *organ-config-complete*
 
@@ -1062,7 +1078,9 @@ Calendar                                               *organ-config-calendar*
     `calendar.time_step_minutes` (number, default: `5`)
     Minute step for `+`/`-` on the time field's minute segment when
     `:Org schedule` / `:Org deadline` open the calendar with time
-    input.  The hour segment always steps by 1.
+    input.  The hour segment always steps by 1.  The step of
+    |:Org-increment| on a timestamp is a separate key,
+    |organ-config-timestamp-rounding_minutes|.
 
     Time field: <Tab> moves focus between the day grid and the time
     field.  In the time field: `0`-`9` set the focused segment,
@@ -2005,6 +2023,18 @@ Inline editing                                         *organ-cmd-inline-edit*
     `:Org increment`
     Increment the value at cursor. Context-aware: cycles TODO states,
     increments dates, increases priorities, or calls the fallback.
+
+    On a timestamp the part under the cursor changes, as Emacs
+    `org-timestamp-up`: the year, month or day (the weekday counts as
+    the day), the hour or minute, the end time of a range, or the number
+    or unit of a `+N` repeater or `-N` warning (units step through `d w
+    m y`).  A separator or colon belongs to the part before it.  On the
+    opening or closing bracket the stamp toggles between active and
+    inactive.  A count given to `<C-a>` multiplies the step; without
+    one, a minute steps by |organ-config-timestamp-rounding_minutes|.
+    The weekday is rewritten for the new date and every other part of
+    the stamp is kept, and on a `CLOCK:` line the `=>` duration is
+    recomputed.  A diary sexp stamp is not shifted.
 
 *:Org-decrement*
     `:Org decrement`
@@ -4332,8 +4362,9 @@ MISCELLANEOUS                                             *organ-cmd-misc-ext*
     second.  A backwards range is reported by magnitude and inserted
     with a leading `-`.
 
-    On a closed `CLOCK:` line the `=>` sum is recomputed instead,
-    as Emacs's C-c C-y does there.
+    On a closed `CLOCK:` line both stamps are rewritten with their
+    weekdays and the `=>` sum is recomputed instead, negative when the
+    end is earlier, as Emacs's C-c C-y does there.
 
 *:Org-add_note*
     `:Org add_note [text]`

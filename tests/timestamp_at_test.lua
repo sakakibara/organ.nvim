@@ -75,6 +75,13 @@ check("<2026-05-04 Mon +1w --2d>", 22, "none", "-- warning")
 check("<2026-05-04 Mon 10:00 +2h>", 23, "none", "hour repeater")
 check("<2026-05-04 Mon -2d +1w>", 17, "warn_number", "warning before repeater")
 check("<2026-05-04 Mon -2d +1w>", 21, "none", "repeater after warning")
+check("<2027-04-30 14:54 +9d/1y -5m>", 26, "none", "warning after a habit part")
+check("<2027-04-30 14:54 +9d/1y -5m>", 19, "rep_number", "repeater with a habit part")
+
+-- Emacs reads the `.` of a `.+` cookie right after the date as a weekday.
+check("<2026-05-04 .+1w>", 12, "day", "dot cookie: the dot")
+check("<2026-05-04 .+1w>", 13, "day", "dot cookie: after the dot")
+check("<2026-05-04 .+1w>", 14, "none", "dot cookie: the number")
 
 -- No time and no weekday: every later column is the day.
 check("<2026-05-04 +1w>", 13, "day", "weekday-less cookie")

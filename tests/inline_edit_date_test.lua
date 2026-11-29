@@ -17,10 +17,10 @@ local function get_line(b, n)
   return vim.api.nvim_buf_get_lines(b, n - 1, n, false)[1]
 end
 
-local function press_at(b, line, col, direction)
+local function press_at(b, line, col, direction, count)
   vim.api.nvim_set_current_buf(b)
   vim.api.nvim_win_set_cursor(0, { line, col })
-  inline.dispatch(direction)
+  inline.dispatch(direction, count)
 end
 
 local function assert_eq(a, b, msg)
@@ -75,11 +75,114 @@ do
   assert_eq(get_line(b, 1), "  <2023-12-31 Sun 23:00>", "hour 00 -> 23 previous day")
 end
 
--- Minute +1.
+-- A minute shift without a count steps to the next multiple of 5
+-- (`org-time-stamp-rounding-minutes`); with a count it steps by the count.
 do
   local b = mk_buf({ "  <2026-04-26 Sun 23:30>" })
   press_at(b, 1, 22, "inc") -- on minute "30"
-  assert_eq(get_line(b, 1), "  <2026-04-26 Sun 23:31>", "minute +1")
+  assert_eq(get_line(b, 1), "  <2026-04-26 Sun 23:35>", "minute up one step")
+  b = mk_buf({ "  <2026-05-04 Mon 09:31>" })
+  press_at(b, 1, 21, "dec")
+  assert_eq(get_line(b, 1), "  <2026-05-04 Mon 09:30>", "minute down rounds up first")
+  b = mk_buf({ "  <2026-05-04 Mon 09:31>" })
+  press_at(b, 1, 21, "inc", 3)
+  assert_eq(get_line(b, 1), "  <2026-05-04 Mon 09:34>", "a count steps by the count")
+end
+
+-- A count multiplies every unit.
+do
+  local b = mk_buf({ "<2026-05-04 Mon 09:30-10:45 +1w -2d>" })
+  press_at(b, 1, 1, "inc", 3)
+  assert_eq(get_line(b, 1), "<2029-05-04 Fri 09:30-10:45 +1w -2d>", "year count 3")
+  b = mk_buf({ "<2026-05-04 Mon 09:30-10:45 +1w -2d>" })
+  press_at(b, 1, 16, "inc", 3)
+  assert_eq(get_line(b, 1), "<2026-05-04 Mon 12:30-13:45 +1w -2d>", "hour count 3 moves the end")
+end
+
+-- Separators and colons belong to the unit before them.
+do
+  local cases = {
+    { 5, "<2027-05-04 Tue 09:30-10:45 +1w -2d>" },
+    { 8, "<2026-06-04 Thu 09:30-10:45 +1w -2d>" },
+    { 18, "<2026-05-04 Mon 10:30-11:45 +1w -2d>" },
+    { 21, "<2026-05-04 Mon 09:35-10:50 +1w -2d>" },
+    { 24, "<2026-05-04 Mon 09:30-11:45 +1w -2d>" },
+    { 27, "<2026-05-04 Mon 09:30-10:46 +1w -2d>" },
+  }
+  for _, c in ipairs(cases) do
+    local b = mk_buf({ "<2026-05-04 Mon 09:30-10:45 +1w -2d>" })
+    press_at(b, 1, c[1], "inc")
+    assert_eq(get_line(b, 1), c[2], "separator col " .. c[1])
+  end
+end
+
+-- Cookies.
+do
+  local cases = {
+    { 29, "inc", "<2026-05-04 Mon 09:30-10:45 +2w -2d>" },
+    { 30, "inc", "<2026-05-04 Mon 09:30-10:45 +1m -2d>" },
+    { 30, "dec", "<2026-05-04 Mon 09:30-10:45 +1d -2d>" },
+    { 33, "inc", "<2026-05-04 Mon 09:30-10:45 +1w -3d>" },
+    { 34, "inc", "<2026-05-04 Mon 09:30-10:45 +1w -2w>" },
+  }
+  for _, c in ipairs(cases) do
+    local b = mk_buf({ "<2026-05-04 Mon 09:30-10:45 +1w -2d>" })
+    press_at(b, 1, c[1], c[2])
+    assert_eq(get_line(b, 1), c[3], "cookie col " .. c[1] .. " " .. c[2])
+  end
+  local b = mk_buf({ "<2026-05-04 Mon +1y>" })
+  press_at(b, 1, 18, "inc", 2)
+  assert_eq(get_line(b, 1), "<2026-05-04 Mon +1y>", "a unit past y stays y")
+  b = mk_buf({ "<2026-05-04 Mon .+2d/3d>" })
+  press_at(b, 1, 18, "inc")
+  assert_eq(get_line(b, 1), "<2026-05-04 Mon .+2d/3d>", "a habit cookie is not edited")
+  b = mk_buf({ "SCHEDULED: <2026-05-01 Fri +1d[wd]>" })
+  press_at(b, 1, 23, "inc")
+  assert_eq(get_line(b, 1), "SCHEDULED: <2026-05-02 Sat +1d[wd]>", "a skip filter is kept")
+end
+
+-- The bracket toggles active and inactive.
+do
+  local b = mk_buf({ "<2026-05-04 Mon 09:30>" })
+  press_at(b, 1, 0, "inc", 5)
+  assert_eq(get_line(b, 1), "[2026-05-04 Mon 09:30]", "open bracket toggles")
+  press_at(b, 1, 21, "inc")
+  assert_eq(get_line(b, 1), "<2026-05-04 Mon 09:30>", "close bracket toggles back")
+end
+
+-- A single-digit hour and end hour are read and written with two digits.
+do
+  local b = mk_buf({ "<2024-02-29 Thu 9:30>" })
+  press_at(b, 1, 16, "inc")
+  assert_eq(get_line(b, 1), "<2024-02-29 Thu 10:30>", "single-digit hour")
+  b = mk_buf({ "<2026-05-04 Mon 9:30-9:45>" })
+  press_at(b, 1, 18, "inc")
+  assert_eq(get_line(b, 1), "<2026-05-04 Mon 09:35-09:50>", "single-digit end hour kept")
+end
+
+-- A CLOCK line's duration follows its stamps, signed.
+do
+  local b = mk_buf({ "CLOCK: [2026-05-04 Mon 09:30]--[2026-05-04 Mon 11:00] =>  1:30" })
+  press_at(b, 1, 10, "inc")
+  assert_eq(
+    get_line(b, 1),
+    "CLOCK: [2027-05-04 Tue 09:30]--[2026-05-04 Mon 11:00] => -8758:30",
+    "clock year up"
+  )
+  b = mk_buf({ "CLOCK: [2026-05-04 Mon 09:30]--[2026-05-04 Mon 11:00] =>  1:30" })
+  press_at(b, 1, 26, "inc")
+  assert_eq(
+    get_line(b, 1),
+    "CLOCK: [2026-05-04 Mon 09:35]--[2026-05-04 Mon 11:00] =>  1:25",
+    "clock start minute up"
+  )
+end
+
+-- A diary sexp stamp is refused and left alone.
+do
+  local b = mk_buf({ "<%%(diary-float t 4 2)>" })
+  press_at(b, 1, 5, "inc")
+  assert_eq(get_line(b, 1), "<%%(diary-float t 4 2)>", "diary sexp unchanged")
 end
 
 -- Minute +1 carries into the hour, and through midnight into the day.
@@ -102,7 +205,7 @@ do
   assert_eq(get_line(b, 1), "<2024-01-01 Mon 11:00-13:00>", "start hour +1 shifts both")
   b = mk_buf({ line })
   press_at(b, 1, 19, "dec") -- start minute
-  assert_eq(get_line(b, 1), "<2024-01-01 Mon 09:59-11:59>", "start minute -1 shifts both")
+  assert_eq(get_line(b, 1), "<2024-01-01 Mon 09:55-11:55>", "start minute down shifts both")
   b = mk_buf({ line })
   press_at(b, 1, 22, "inc") -- end hour
   assert_eq(get_line(b, 1), "<2024-01-01 Mon 10:00-13:00>", "end hour +1 shifts end only")

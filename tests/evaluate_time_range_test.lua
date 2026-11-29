@@ -157,6 +157,17 @@ do
   )
 end
 do
+  local b = mkbuf({ "CLOCK: [2026-01-01 10:00]--[2025-12-31 Wed 12:30] =>  9:99" })
+  local sum = timestamp.update_clock_sum(b, 1)
+  check(
+    "a reversed CLOCK line gets a signed sum and normalised stamps",
+    sum == "-21:30"
+      and vim.api.nvim_buf_get_lines(b, 0, -1, false)[1]
+        == "CLOCK: [2026-01-01 Thu 10:00]--[2025-12-31 Wed 12:30] => -21:30",
+    vim.api.nvim_buf_get_lines(b, 0, -1, false)[1]
+  )
+end
+do
   local b = mkbuf({ "not a clock line" })
   check("a non-CLOCK line is left to the range path", timestamp.update_clock_sum(b, 1) == nil)
 end
