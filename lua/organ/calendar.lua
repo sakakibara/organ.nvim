@@ -31,7 +31,7 @@ local CELL_WIDTH = 4
 local GRID_WIDTH = CELL_WIDTH * 7 -- 28
 local INTER_MONTH_GAP = 2
 local FOOTER_LINES = {
-  "h/l j/k  day  </>  month  t  today  <CR>  pick  q/<Esc>  cancel",
+  "h/l j/k  day  </>  month  t  today  i  type  <CR>  pick  q/<Esc>  cancel",
 }
 
 local function days_in_month(year, month)
@@ -284,6 +284,7 @@ function M._move_selection(state, delta_days)
     out[k] = v
   end
   out.selected_iso = format_iso(nt.year, nt.month, nt.day)
+  out.grid_iso = out.selected_iso
   out.year = nt.year
   out.month = nt.month
   return out
@@ -308,6 +309,7 @@ function M._move_month(state, delta_months)
     out[k] = v
   end
   out.selected_iso = format_iso(y, m, d)
+  out.grid_iso = out.selected_iso
   out.year = y
   out.month = m
   return out
@@ -635,10 +637,10 @@ local function _refresh(bufnr)
     local day = tonumber(pday) or 1
     local cell = out.day_cells[day]
     if cell then
-      pcall(vim.api.nvim_win_set_cursor, 0, { cell.row, cell.col_start })
+      pcall(vim.api.nvim_win_set_cursor, vim.fn.bufwinid(bufnr), { cell.row, cell.col_start })
     end
   elseif time_row then
-    pcall(vim.api.nvim_win_set_cursor, 0, { time_row, 0 })
+    pcall(vim.api.nvim_win_set_cursor, vim.fn.bufwinid(bufnr), { time_row, 0 })
   end
 end
 
@@ -649,6 +651,10 @@ local function _close_and_callback(bufnr, iso_or_nil, time_info)
   end
   state.fired = true
   vim.b[bufnr].organ_calendar = state
+  if state.input_buf and vim.api.nvim_buf_is_valid(state.input_buf) then
+    vim.b[state.input_buf].organ_calendar_closing = true
+    pcall(vim.api.nvim_buf_delete, state.input_buf, { force = true })
+  end
   local cb = state.callback
   if state.saved_guicursor then
     vim.o.guicursor = state.saved_guicursor
@@ -677,6 +683,161 @@ function M._confirm(bufnr)
     time_info = M._time_to_info(s.time)
   end
   _close_and_callback(bufnr, s.selected_iso, time_info)
+end
+
+-- The default the typed answer reads against: the initial date at the
+-- prefilled time, or the grid position the user moved to at that time
+-- (typed fields win over a moved grid).
+local function _answer_default(s)
+  local iso = s.grid_iso or s.initial_iso
+  local p = parse_iso(iso)
+  return os.time({
+    year = p.year,
+    month = p.month,
+    day = p.day,
+    hour = s.default_hour or 0,
+    min = s.default_min or 0,
+    sec = 0,
+  })
+end
+
+--- Apply the typed `answer` to the picker state of `bufnr`.  Returns the
+--- parsed answer (`organ.date_read`) or nil when it does not read.
+function M._apply_answer(bufnr, answer)
+  local s = vim.b[bufnr].organ_calendar
+  if not s then
+    return nil
+  end
+  local r = require("organ.date_read").parse(answer, os.time(), _answer_default(s))
+  if not r then
+    return nil
+  end
+  local d = os.date("*t", r.time)
+  s.selected_iso = format_iso(d.year, d.month, d.day)
+  s.year, s.month = d.year, d.month
+  if r.with_time and s.time then
+    s.time.active = true
+    s.time.start_h, s.time.start_m = d.hour, d.min
+    if r.end_hm then
+      local eh, em = r.end_hm:match("^(%d+):(%d+)$")
+      s.time.has_end, s.time.end_h, s.time.end_m = true, tonumber(eh), tonumber(em)
+    else
+      s.time.has_end = false
+    end
+  end
+  vim.b[bufnr].organ_calendar = s
+  return r
+end
+
+local INPUT_NS = vim.api.nvim_create_namespace("organ_calendar_input")
+
+local function _show_reading(ibuf, r, s)
+  vim.api.nvim_buf_clear_namespace(ibuf, INPUT_NS, 0, -1)
+  local text = "?"
+  if r then
+    text = "=> " .. s.selected_iso .. " " .. os.date("%a", r.time)
+    if s.time and s.time.active then
+      text = text .. " " .. M._time_render(s.time, false)
+    end
+  end
+  pcall(vim.api.nvim_buf_set_extmark, ibuf, INPUT_NS, 0, 0, {
+    virt_lines = { { { text, "Comment" } } },
+  })
+end
+
+local function _close_input(bufnr, focus_grid)
+  local s = vim.b[bufnr].organ_calendar
+  if not s or not s.input_buf then
+    return
+  end
+  local ibuf = s.input_buf
+  s.input_buf = nil
+  vim.b[bufnr].organ_calendar = s
+  if vim.api.nvim_buf_is_valid(ibuf) then
+    vim.b[ibuf].organ_calendar_closing = true
+    vim.cmd("stopinsert")
+    pcall(vim.api.nvim_buf_delete, ibuf, { force = true })
+  end
+  local win = vim.fn.bufwinid(bufnr)
+  if focus_grid and win ~= -1 then
+    vim.api.nvim_set_current_win(win)
+  end
+end
+
+--- Open the typed-entry line under the calendar of `bufnr` (`i`).
+function M._open_input(bufnr)
+  local s = vim.b[bufnr].organ_calendar
+  local cwin = vim.fn.bufwinid(bufnr)
+  if not s or cwin == -1 or s.input_buf then
+    return
+  end
+  local ibuf = vim.api.nvim_create_buf(false, true)
+  vim.bo[ibuf].buftype = "nofile"
+  vim.bo[ibuf].bufhidden = "wipe"
+  vim.bo[ibuf].swapfile = false
+  local cfg = vim.api.nvim_win_get_config(cwin)
+  vim.api.nvim_open_win(ibuf, true, {
+    relative = "win",
+    win = cwin,
+    row = vim.api.nvim_win_get_height(cwin) + 1,
+    col = -1,
+    width = cfg.width,
+    height = 2,
+    style = "minimal",
+    border = "rounded",
+    title = " Date ",
+    noautocmd = true,
+  })
+  s.input_buf = ibuf
+  vim.b[bufnr].organ_calendar = s
+  local function update()
+    local answer = vim.api.nvim_buf_get_lines(ibuf, 0, 1, false)[1] or ""
+    local r = M._apply_answer(bufnr, answer)
+    _show_reading(ibuf, r, vim.b[bufnr].organ_calendar)
+    _refresh(bufnr)
+    return r
+  end
+  local function confirm()
+    if not update() then
+      require("organ.notify").warn("unrecognised date")
+      return
+    end
+    _close_input(bufnr, true)
+    M._confirm(bufnr)
+  end
+  local function back()
+    _close_input(bufnr, true)
+    _refresh(bufnr)
+  end
+  for _, mode in ipairs({ "i", "n" }) do
+    vim.keymap.set(mode, "<CR>", confirm, { buffer = ibuf, nowait = true })
+  end
+  vim.keymap.set("i", "<Esc>", back, { buffer = ibuf, nowait = true })
+  vim.keymap.set("n", "<Esc>", back, { buffer = ibuf, nowait = true })
+  vim.keymap.set("n", "q", back, { buffer = ibuf, nowait = true })
+  local errors = require("organ.errors")
+  errors.autocmd({ "TextChanged", "TextChangedI" }, { buffer = ibuf, callback = update })
+  errors.autocmd("BufWipeout", {
+    buffer = ibuf,
+    once = true,
+    callback = function()
+      if vim.b[ibuf].organ_calendar_closing then
+        return
+      end
+      local st = vim.b[bufnr].organ_calendar
+      if st then
+        st.input_buf = nil
+        vim.b[bufnr].organ_calendar = st
+      end
+      vim.schedule(function()
+        if vim.api.nvim_buf_is_valid(bufnr) then
+          _close_and_callback(bufnr, nil)
+        end
+      end)
+    end,
+  })
+  _show_reading(ibuf, update(), vim.b[bufnr].organ_calendar)
+  vim.cmd("startinsert")
 end
 
 local function install_keymaps(bufnr)
@@ -808,6 +969,7 @@ local function install_keymaps(bufnr)
       return
     end
     s.selected_iso = _today_iso()
+    s.grid_iso = s.selected_iso
     s.year = tonumber(s.selected_iso:sub(1, 4))
     s.month = tonumber(s.selected_iso:sub(6, 7))
     vim.b[bufnr].organ_calendar = s
@@ -839,6 +1001,9 @@ local function install_keymaps(bufnr)
   end)
   map("<CR>", function()
     M._confirm(bufnr)
+  end)
+  map("i", function()
+    M._open_input(bufnr)
   end)
   map("q", function()
     _close_and_callback(bufnr, nil)
@@ -878,6 +1043,11 @@ function M.pick(opts, callback)
   local time_state = nil
   if opts.time then
     time_state = M._time_new(opts.prefill_time)
+  end
+  local default_hour, default_min = 0, 0
+  if opts.prefill_time and opts.prefill_time.start then
+    local h, mi = opts.prefill_time.start:match("^(%d%d?):(%d%d)$")
+    default_hour, default_min = tonumber(h) or 0, tonumber(mi) or 0
   end
 
   local bufnr = vim.api.nvim_create_buf(false, true)
@@ -937,6 +1107,9 @@ function M.pick(opts, callback)
     saved_guicursor = saved_guicursor,
     time = time_state,
     zone = "grid",
+    initial_iso = p,
+    default_hour = default_hour,
+    default_min = default_min,
   }
 
   -- :close / :q / <C-w>c bypass the q/<Esc>/<CR> maps; the buffer wipe is
@@ -953,6 +1126,10 @@ function M.pick(opts, callback)
       vim.b[bufnr].organ_calendar = state
       if state.saved_guicursor then
         vim.o.guicursor = state.saved_guicursor
+      end
+      if state.input_buf and vim.api.nvim_buf_is_valid(state.input_buf) then
+        vim.b[state.input_buf].organ_calendar_closing = true
+        pcall(vim.api.nvim_buf_delete, state.input_buf, { force = true })
       end
       if state.callback then
         pcall(state.callback, nil)

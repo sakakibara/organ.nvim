@@ -1,0 +1,4 @@
+#+CONFORMANCE-OP: schedule-prompt
+#+CONFORMANCE-INPUT: ++3
+* TODO plain<CURSOR>
+SCHEDULED: <2026-05-01 Fri>

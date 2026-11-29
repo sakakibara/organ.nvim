@@ -190,9 +190,9 @@ repeat-typ-todo.org	TD-13	TRANSITIONAL	1	 :END:\n-- State "OK"         from "Sar
 repeat-zero-first.org	TD-20	TRANSITIONAL	1	^\n-* DONE a\n-SCHEDULED: <2026-05-01 Fri +0d> DEADLINE: <2026-05-01 Fri +1w>\n+* TODO a\n+SCHEDULED: <2026-05-01 Fri +0d> DEADLINE: <2026-05-08 Fri +1w>\n+:PROPERTIES:\n+:LAST_REPEAT: [2026-05-04 Mon 09:30]\n+:END:
 reschedule-inactive-stamp.org	TD-76	TRANSITIONAL	1	 * TODO a\n-SCHEDULED: <2026-05-10 Sun +1d> SCHEDULED: [2026-05-01 Fri 08:00 +1d]\n+SCHEDULED: <2026-05-10 Sun>
 reschedule-note-indent.org	TD-74	TRANSITIONAL	1	 - Rescheduled from "[2026-05-01 Fri 08:00]" on [2026-05-04 Mon 09:30] \\\\\n-  why moved\n+why moved
-schedule-prompt-cookies.org	TD-70,TD-71	TRANSITIONAL	1	 * TODO rep\n-SCHEDULED: <2026-05-01 Fri ++1w -2d> DEADLINE: <2026-05-09 Sat -3d>\n+SCHEDULED: <2026-05-04 Mon ++1w -2d> DEADLINE: <2026-05-09 Sat -3d>
-# schedule-prompt-default.org: also TD-71 (KEEP): organ keeps the 08:00 of the old stamp
-schedule-prompt-default.org	TD-70	TRANSITIONAL	1	 * TODO timed\n-SCHEDULED: <2026-05-01 Fri>\n+SCHEDULED: <2026-05-04 Mon 08:00>
+schedule-prompt-cookies.org	TD-71	KEEP	1	 * TODO rep\n-SCHEDULED: <2026-05-01 Fri ++1w -2d> DEADLINE: <2026-05-09 Sat -3d>\n+SCHEDULED: <2026-05-01 Fri 08:00-09:00 ++1w -2d> DEADLINE: <2026-05-09 Sat -3d>
+schedule-prompt-default.org	TD-71	KEEP	1	 * TODO timed\n-SCHEDULED: <2026-05-01 Fri>\n+SCHEDULED: <2026-05-01 Fri 08:00>
+schedule-prompt-typed-time.org	TD-71	KEEP	1	 * TODO rep\n-SCHEDULED: <2026-05-08 Fri ++1w -2d> DEADLINE: <2026-05-09 Sat -3d>\n+SCHEDULED: <2026-05-08 Fri 08:00-09:00 ++1w -2d> DEADLINE: <2026-05-09 Sat -3d>
 set-effort-allowed-drawer.org	TD-95	TRANSITIONAL	1	 :EFFORT_ALL: 0:10 0:30\n-:Effort:   0:30\n+:EFFORT:   0:30
 set-effort-allowed-keyword.org	TD-96	TRANSITIONAL	1	 :END:\n---- log\n-? choices: 0:10 0:30 1:00
 set-effort-allowed-keyword.org	TD-95	TRANSITIONAL	1	 :PROPERTIES:\n-:Effort:   0:30\n+:EFFORT:   0:30

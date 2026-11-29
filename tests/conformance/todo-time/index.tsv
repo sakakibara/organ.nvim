@@ -67,9 +67,9 @@ TD-65	todo-time:clocktable-odd-clock-lines.org	pending
 TD-66	todo-time:dblock-indented.org	pending
 TD-67	unit	todo
 TD-68	todo-time:defaults-clock-indent.org	pass
-TD-69	unit	todo
-TD-70	todo-time:schedule-prompt-default.org	pending
-TD-71	todo-time:schedule-prompt-cookies.org	pending
+TD-69	todo-time:schedule-prompt-typed.org	pass
+TD-70	todo-time:schedule-prompt-default.org	pass
+TD-71	todo-time:schedule-prompt-cookies.org	pass
 TD-72	unit	todo
 TD-73	todo-time:startup-logreschedule.org	pending
 TD-74	todo-time:reschedule-note-indent.org	pending

@@ -229,7 +229,13 @@ OPS.deadline = function(arg)
   require("organ.schedule").set_deadline({ date = arg })
 end
 OPS["schedule-prompt"] = function()
+  local answer = pop_input() or ""
   require("organ.schedule").set_schedule()
+  local cal = vim.api.nvim_get_current_buf()
+  if answer ~= "" then
+    require("organ.calendar")._open_input(cal)
+    vim.api.nvim_buf_set_lines(vim.api.nvim_get_current_buf(), 0, 1, false, { answer })
+  end
   vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
 end
 local function shift(direction, arg)

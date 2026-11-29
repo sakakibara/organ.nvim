@@ -1100,6 +1100,15 @@ Calendar                                               *organ-config-calendar*
     time field emits a date-only `<YYYY-MM-DD Day>`; a set time emits
     `<... HH:MM>` or `<... HH:MM-HH:MM>` (Emacs-compatible).
 
+    Typed entry: `i` opens an input line under the calendar.  The
+    answer is read as the date prompt reads it (see `%^t` in
+    |organ-config-capture-templates|), against the calendar's starting
+    date and time, or the date the grid was moved to; the selection
+    and the time field follow it as you type and the line below shows
+    the reading.  `<CR>` picks it (an answer that cannot be read is
+    refused and the line stays), `<Esc>` returns to the grid.  An
+    answer without a time leaves the time field as it was.
+
 ------------------------------------------------------------------------------
 Fold                                                       *organ-config-fold*
 
@@ -3728,13 +3737,17 @@ guard.
 SCHEDULED, DEADLINE, PROPERTIES, EFFORT                   *organ-cmd-planning*
 
 *:Org-schedule*
-    `:Org schedule [<iso> | today | tomorrow | <spec>]`
+    `:Org schedule [<answer>]`
     Set or update the SCHEDULED timestamp on the headline at cursor.
-    Without arg, opens the calendar popup. With arg, parses common
-    spec forms (ISO date, `today`, `tomorrow`, `+1d`, `+1w`, etc.).
+    Without arg, opens the calendar popup on the existing stamp's date
+    and time.  With arg, reads it as the date prompt reads an answer
+    (`2026-09-15`, `fri`, `+1w`, `++3` from the existing date, `15:00`;
+    see `%^t` in |organ-config-capture-templates|), keeping the existing
+    time when the answer gives none.  An answer that cannot be read is
+    refused.
 
 *:Org-deadline*
-    `:Org deadline [<iso> | today | tomorrow | <spec>]`
+    `:Org deadline [<answer>]`
     Same as `:Org schedule` for DEADLINE.
 
                                                          *organ-planning-line*
