@@ -70,24 +70,23 @@ do
   assert(got == "<2026-03-04 Wed 08:00-09:30>", got)
 end
 
--- 3. An answer nothing recognises comes back verbatim and is reported,
+-- 3. An answer nothing recognises refuses the capture and is reported,
 --    never resolved.  Emacs quietly yields today for these, which is how
 --    a wrong date used to be written while looking right.
 do
   for _, answer in ipairs({ "tomorrow", "yesterday", "asdf", "??", "not a date" }) do
     local got, warnings = stamp(answer)
-    assert(got == answer, ("%q -> %q, want it back verbatim"):format(answer, got))
-    assert(#warnings == 1, ("%q produced %d warnings"):format(answer, #warnings))
+    assert(got == nil, ("%q -> %q, want a refusal"):format(answer, tostring(got)))
     assert(
-      not got:match("^[<%[]%d%d%d%d%-%d%d%-%d%d"),
-      ("%q became a timestamp: %s"):format(answer, got)
+      #warnings == 1 and warnings[1] == "unrecognised date: " .. answer,
+      ("%q: %s"):format(answer, vim.inspect(warnings))
     )
   end
   -- Emacs ignores a word it cannot read and keeps the weekday, so
   -- `last tuesday` silently means the NEXT one.  Reporting beats
   -- guessing which direction was meant.
   local got, warnings = stamp("next tuesday")
-  assert(got == "next tuesday", got)
+  assert(got == nil, got)
   assert(#warnings == 1)
 end
 

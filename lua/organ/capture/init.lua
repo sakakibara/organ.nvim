@@ -343,6 +343,9 @@ place = function(template, t, body_str, ctx)
   for _, warning in ipairs(warnings or {}) do
     require("organ.notify").warn(warning)
   end
+  if not text then
+    return
+  end
 
   -- Compile hooks (Emacs `org-capture-after-finalize-hook` style;
   -- nvim-orgmode `_compile_hooks`). Each hook receives

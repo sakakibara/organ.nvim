@@ -380,8 +380,8 @@ Capture                                                 *organ-config-capture*
                  (|organ-config-calendar-read_date_prefer_future|); a
                  two-digit year reads as Org reads it (`5/30/60` is 1960).
                  `%^T` adds the time, `%^u` and `%^U` write the
-                 inactive form.  An answer that cannot be read is left in
-                 place and reported, not resolved to today.
+                 inactive form.  An answer that cannot be read is refused
+                 and asked again, never resolved to today.
      `%<format>` Date formatted with `os.date(format)`
 
     Default templates: Task (`t`), Note (`n`), Journal (`j`).

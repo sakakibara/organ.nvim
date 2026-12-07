@@ -18,12 +18,12 @@ end
 -- written when the answer carries one or the placeholder letter is
 -- uppercase (org-capture.el `org-insert-timestamp` with
 -- `org-time-was-given`).  An answer that matches no accepted form is
--- passed through verbatim with a warning rather than resolved to today,
--- which would look right and be wrong.  Returns (text, warning).
+-- refused rather than resolved to today, which would look right and be
+-- wrong.  Returns the text, or nil and the refusal message.
 local function answer_timestamp(answer, now, upper, inactive)
   local parsed = require("organ.date_read").parse(answer, now or os.time())
   if not parsed then
-    return answer, string.format("capture: unrecognised date %q written as typed", answer)
+    return nil, "unrecognised date: " .. tostring(answer)
   end
   return fmt_date(parsed.time, parsed.with_time or upper, inactive, parsed.end_hm)
 end
@@ -49,7 +49,9 @@ local function annotation(ctx)
 end
 
 -- Substitution pass. Pure transformation; reads only ctx.
--- Returns (text, cursor_offset_or_nil, warnings). Cursor offset is the
+-- Returns (text, cursor_offset_or_nil, warnings), or (nil, nil, {why})
+-- when a date answer cannot be read and the capture is refused. Cursor
+-- offset is the
 -- byte offset of the FIRST %? in the result string (0-based).
 -- `warnings` is a (possibly empty) list the caller reports.
 function M.expand(body, ctx)
@@ -167,12 +169,12 @@ function M.expand(body, ctx)
         elseif n2 == "t" or n2 == "T" or n2 == "u" or n2 == "U" then
           prompt_date_idx = prompt_date_idx + 1
           local answer = (prompts.dates or {})[prompt_date_idx]
-          local stamp, warning =
+          local stamp, why =
             answer_timestamp(answer, ctx.now, n2 == "T" or n2 == "U", n2 == "u" or n2 == "U")
-          emit(stamp)
-          if warning then
-            warnings[#warnings + 1] = warning
+          if not stamp then
+            return nil, nil, { why }
           end
+          emit(stamp)
           i = i + 3
         else
           emit(ch)
@@ -281,11 +283,18 @@ function M.prompt_pass(body, ctx, cb)
     else
       local now = ctx.now or os.time()
       local default = step.with_time and os.date("%Y-%m-%d %H:%M", now) or os.date("%Y-%m-%d", now)
-      vim.ui.input({ prompt = "Date: ", default = default }, function(v)
-        answered(v, function(c)
-          ctx.prompts.dates[#ctx.prompts.dates + 1] = c
+      local function ask(prefill)
+        vim.ui.input({ prompt = "Date: ", default = prefill }, function(v)
+          if v ~= nil and not require("organ.date_read").parse(v, now) then
+            require("organ.notify").warn("unrecognised date: " .. v)
+            return ask(v)
+          end
+          answered(v, function(c)
+            ctx.prompts.dates[#ctx.prompts.dates + 1] = c
+          end)
         end)
-      end)
+      end
+      ask(default)
     end
   end
 
