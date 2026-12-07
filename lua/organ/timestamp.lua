@@ -99,21 +99,54 @@ function M.evaluate_range(bufnr, line)
   return { text = M.tdiff_string(y, d, h, m), compact = compact, at = at }
 end
 
--- Drop a duration this command inserted earlier, so re-running it
--- replaces the value instead of appending a second one.
-local function strip_previous(tail)
-  for _, pat in ipairs({
-    "^ *%-? *%d+y +%d+d +%d%d:%d%d",
-    "^ *%-? *%d+d +%d%d:%d%d",
-    "^ *%-? *%d+d",
-    "^ *%-? *%d%d:%d%d",
-  }) do
-    local stripped, n = tail:gsub(pat, "", 1)
-    if n > 0 then
-      return stripped
+-- The values this command wrote, per buffer: extmark id -> text.  A value
+-- is the command's own only while its mark still spans exactly that text;
+-- an edit inside it, or a reload, makes it user text.
+local ns = vim.api.nvim_create_namespace("organ.evaluate_time_range")
+local written = {}
+
+-- End column of the value this command wrote at (row, col), or nil.
+local function own_value(bufnr, row, col)
+  local values = written[bufnr] or {}
+  for _, m in
+    ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, { row, col }, { row, col }, { details = true }))
+  do
+    local id, d = m[1], m[4]
+    if d.end_row == row and values[id] then
+      local text = vim.api.nvim_buf_get_text(bufnr, row, col, row, d.end_col, {})[1]
+      if text == values[id] then
+        return d.end_col, id
+      end
     end
   end
-  return tail
+end
+
+-- Write ` <compact>` right after the range ending at byte `at` of line
+-- `row`, replacing the value there only when it is the command's own or
+-- already equals the new one; any other text stays after it.
+local function write_value(bufnr, row, at, compact)
+  local value = " " .. compact
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ""
+  local end_col, id = own_value(bufnr, row, at)
+  if not end_col then
+    if line:sub(at + 1, at + #value) == value then
+      return
+    end
+    end_col = at
+  end
+  obuf.set_text(bufnr, row, at, row, end_col, { value })
+  written[bufnr] = written[bufnr] or {}
+  if id then
+    vim.api.nvim_buf_del_extmark(bufnr, ns, id)
+    written[bufnr][id] = nil
+  end
+  id = vim.api.nvim_buf_set_extmark(bufnr, ns, row, at, {
+    end_row = row,
+    end_col = at + #value,
+    right_gravity = true,
+    end_right_gravity = false,
+  })
+  written[bufnr][id] = value
 end
 
 -- Emacs org-clock-update-time-maybe: on a closed CLOCK line, C-c C-y
@@ -149,9 +182,7 @@ M.commands = {
         require("organ.notify").info(vim.trim(res.text))
         return
       end
-      local text = vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1] or ""
-      local tail = strip_previous(text:sub(res.at + 1))
-      obuf.set_lines(bufnr, line - 1, line, { text:sub(1, res.at) .. " " .. res.compact .. tail })
+      write_value(bufnr, line - 1, res.at, res.compact)
       require("organ.notify").info("time difference inserted")
     end,
     bang = true,

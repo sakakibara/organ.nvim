@@ -165,9 +165,11 @@ Emacs runs with its defaults in every option run.
   only; the gate compares values); TD-38 (the buffer already conforms,
   `clock-in-switch-task.org`; the FIX left is the notification text);
   TD-22 (the FIX part is doc text); TD-67 (the FIX part, reporting the
-  error, is a message: no refusal on either side); TD-89 (the FIX part,
-  not eating user text that looks like a duration, cannot be told from the
-  kept idempotent re-run in one buffer).
+  error, is a message: no refusal on either side).
+- `tests/evaluate_time_range_test.lua`: TD-89 (a value is the command's
+  own only while the mark it placed in this buffer still spans it, which
+  a one-shot Emacs run cannot show; `eval-range-user-text.org` holds the
+  user-text half as TARGET).
 - `option:`: TD-37 (saving on every state change) and TD-83 (month-end
   overflow) have no option yet.
 

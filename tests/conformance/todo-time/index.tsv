@@ -87,7 +87,7 @@ TD-85	todo-time:shift-outside-range-stamps.org	pending
 TD-86	unit	todo
 TD-87	todo-time:eval-range-cursor.org	pending
 TD-88	todo-time:eval-range-table.org	pending
-TD-89	unit	todo
+TD-89	tests/evaluate_time_range_test.lua	pass
 TD-90	todo-time:date-prompt-count-weekday.org	pass
 TD-91	tests/date_read_test.lua	pass
 TD-92	todo-time:date-prompt-prefer-future-off.org	pass

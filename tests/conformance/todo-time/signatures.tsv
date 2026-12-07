@@ -156,6 +156,7 @@ done-to-done-children.org	TD-26	TRANSITIONAL	1	 #+TODO: TODO | DONE CANCELLED\n-
 eval-range-cursor.org	TD-87	TRANSITIONAL	1	 * H\n-foo bar <2026-05-04 Mon 09:00>--<2026-05-04 Mon 10:00> <2026-05-05 Tue>--<2026-05-09 Sat> 4d\n+foo bar <2026-05-04 Mon 09:00>--<2026-05-04 Mon 10:00> 01:00 <2026-05-05 Tue>--<2026-05-09 Sat>
 eval-range-previous-value.org	TD-89	KEEP	1	^\n-<2026-05-04 Mon>--<2026-05-06 Wed> 2d 2d old\n+<2026-05-04 Mon>--<2026-05-06 Wed> 2d old
 eval-range-table.org	TD-88	TRANSITIONAL	1	^\n-| <2026-05-04 Mon 09:00>--<2026-05-04 Mon 10:00> | 01:00 x |\n-| a                                              | b       |\n+| <2026-05-04 Mon 09:00>--<2026-05-04 Mon 10:00> 01:00 | x |\n+| a | b |
+eval-range-user-text.org	TD-89	TARGET	1	^\n-<2026-05-04 Mon>--<2026-05-06 Wed> 2d\n+<2026-05-04 Mon>--<2026-05-06 Wed> 2d 09:30
 log-done-empty-note.org	TD-11	TRANSITIONAL	1	 CLOSED: [2026-05-04 Mon 09:30]\n-- CLOSING NOTE [2026-05-04 Mon 09:30]
 log-done-note.org	TD-34	KEEP	1	   my note\n+:END:
 # log-done-note.org: also TD-34 (KEEP): the entry sits in a LOGBOOK drawer

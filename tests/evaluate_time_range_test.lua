@@ -144,6 +144,74 @@ do
   check("re-running replaces rather than appends", second == first, second)
 end
 
+-- 8b. Only the command's own value is replaced: one it wrote in this
+-- buffer whose text is untouched, or text equal to the new value.
+local function run_bang(b, row)
+  vim.api.nvim_set_current_buf(b)
+  vim.api.nvim_win_set_cursor(0, { row or 1, 0 })
+  require("organ").cmd("evaluate_time_range").fn({ bang = true, args = "", fargs = {} })
+  return vim.api.nvim_buf_get_lines(b, 0, -1, false)[1]
+end
+local function set_end(b, from, to)
+  local l = vim.api.nvim_buf_get_lines(b, 0, 1, false)[1]
+  local s = l:find(from, 1, true)
+  vim.api.nvim_buf_set_text(b, 0, s - 1, 0, s - 1 + #from, { to })
+end
+do
+  local b = mkbuf({ "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 12:30> tail" })
+  run_bang(b)
+  set_end(b, "12:30>", "13:00>")
+  local got = run_bang(b)
+  check(
+    "its own value is replaced after the range changes",
+    got == "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 13:00> 03:00 tail",
+    got
+  )
+end
+do
+  local b = mkbuf({ "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 12:30> 09:30" })
+  local got = run_bang(b)
+  check(
+    "user text shaped like a value stays",
+    got == "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 12:30> 02:30 09:30",
+    got
+  )
+end
+do
+  local b = mkbuf({ "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 12:30>" })
+  run_bang(b)
+  set_end(b, "02:30", "02:31")
+  local got = run_bang(b)
+  check(
+    "a value edited by the user is user text",
+    got == "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 12:30> 02:30 02:31",
+    got
+  )
+end
+do
+  local b = mkbuf({ "<2026-05-04 Mon>--<2026-05-06 Wed> 2d old" })
+  local got = run_bang(b)
+  check(
+    "text equal to the new value is left as it is",
+    got == "<2026-05-04 Mon>--<2026-05-06 Wed> 2d old",
+    got
+  )
+  check("and the buffer is not modified", not vim.bo[b].modified)
+end
+do
+  local b = mkbuf({ "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 12:30>" })
+  run_bang(b)
+  local l = vim.api.nvim_buf_get_lines(b, 0, 1, false)
+  vim.api.nvim_buf_set_lines(b, 0, -1, false, l)
+  set_end(b, "12:30>", "13:00>")
+  local got = run_bang(b)
+  check(
+    "after the lines are reloaded its old value is user text",
+    got == "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 13:00> 03:00 02:30",
+    got
+  )
+end
+
 -- 9. On a CLOCK line, Emacs recomputes the `=>` sum instead of echoing.
 do
   local b = mkbuf({ "CLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 12:30] =>  9:99" })
