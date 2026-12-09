@@ -20,7 +20,7 @@ written, so a freshly visited buffer is unmodified on both sides.
 | `INPUT` | One answer (repeatable, consumed in order) for whatever the operations ask: log notes, minibuffer reads, completing reads, `read-number`; organ's `vim.ui.input` / `vim.ui.select`. An empty value is an empty answer. |
 | `KEYS` | Characters answered to `read-char-exclusive` (Emacs) and `vim.fn.getcharstr` (organ). |
 | `NOW` | `YYYY-MM-DD HH:MM` (UTC) both clocks are pinned to; default `2026-05-04 09:30`. |
-| `DEFAULT` | The default time `org-read-date` receives for `read-date` (as when rescheduling an entry). organ's parser has no default (TD-93). |
+| `DEFAULT` | The default time `org-read-date` receives for `read-date` (as when rescheduling an entry); organ passes it to `organ.date_read` as its default. |
 | `EMACS` | One `(VARIABLE FORM)` default value for the Emacs side, restored after the case. |
 | `ORGAN` | One Lua statement mutating `cfg` (organ's config) for the organ side. |
 | `PROFILE` | `defaults`: organ runs on its own defaults instead of the baseline below. |
@@ -141,7 +141,7 @@ covers:
 | `clock-in-switch-state.org` | `org-clock-in-switch-to-state "NEXT"`, keywords `TODO NEXT \| DONE` | same sequence, no option (TD-46) |
 | `reschedule-note-indent.org` | `org-log-reschedule 'note`, `org-log-into-drawer t` | `todo.log_reschedule = "note"` |
 | `reschedule-log-time.org` | `org-log-reschedule 'time` | `todo.log_reschedule = "time"`, `todo.log_into_drawer = false` |
-| `date-prompt-prefer-future-off.org` | `org-read-date-prefer-future nil` | no option (TD-92) |
+| `date-prompt-prefer-future-off.org` | `org-read-date-prefer-future nil` | `calendar.read_date_prefer_future = false` |
 
 ## Option runs (`options.lua`)
 
@@ -150,6 +150,7 @@ covers:
 | `log-done-off` | `todo.log_done = false` | `defaults-closed-on-done.org` | TD-33 KEEP+OPT |
 | `log-into-drawer-off` | `todo.log_into_drawer = false` | `defaults-log-drawer.org` | TD-34 KEEP+OPT |
 | `planning-indent-flush` | `todo.planning_indent = 0` | `defaults-clock-indent.org`, `defaults-planning-indent.org` | TD-68, TD-75 KEEP+OPT (the ruling's `indent.adapt_indentation = nil` folds this setting in) |
+| `shift-month-overflow` | `inline_edit.month_overflow = true` | `shift-month-end.org` | TD-83 KEEP+OPT |
 
 Each run shows no difference, which is what marks those IDs `pass`.
 Emacs runs with its defaults in every option run.
@@ -160,7 +161,7 @@ Emacs runs with its defaults in every option run.
   TD-107 (editing in column view): interactive UI.
 - `unit`: TD-4, TD-47, TD-72, TD-86, TD-115 (commands organ does not have
   yet); TD-49 (idle resolution choices, timer-driven), TD-50 (two-session
-  clock persistence), TD-69 (typed date in the schedule picker), TD-117
+  clock persistence), TD-117
   (countdown prompt and Effort default); TD-106 (column widths are display
   only; the gate compares values); TD-38 (the buffer already conforms,
   `clock-in-switch-task.org`; the FIX left is the notification text);
@@ -170,8 +171,7 @@ Emacs runs with its defaults in every option run.
   own only while the mark it placed in this buffer still spans it, which
   a one-shot Emacs run cannot show; `eval-range-user-text.org` holds the
   user-text half as TARGET).
-- `option:`: TD-37 (saving on every state change) and TD-83 (month-end
-  overflow) have no option yet.
+- `option:`: TD-37 (saving on every state change) has no option yet.
 
 ## Signature notes
 

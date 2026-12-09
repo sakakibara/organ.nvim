@@ -161,3 +161,8 @@ ledger repro used:
 - `planning-flush` (ED-44): organ `todo.planning_indent = 0`, the setting
   that writes new planning lines and drawers flush left, as Emacs's
   default `org-adapt-indentation` nil. Emacs runs unchanged.
+- `shift-month-overflow` (ED-73, a duplicate of TD-83): organ
+  `inline_edit.month_overflow = true`, so a month or year shift past a
+  short month's end overflows into the next month as Emacs's does, in
+  `timestamp-up-month-end.org` and `timestamp-up-leap-year.org`. Emacs
+  runs unchanged.

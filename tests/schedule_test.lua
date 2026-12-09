@@ -133,5 +133,30 @@ do
   assert_eq(#lines, 3)
 end
 
+-- 8. `opts.spec` reads a date-prompt answer against the existing stamp,
+--    keeping its time and cookie when the answer gives no time, and
+--    refuses an answer it cannot read.
+do
+  local warned = {}
+  local notify = require("organ.notify")
+  local warn = notify.warn
+  notify.warn = function(msg)
+    warned[#warned + 1] = msg
+  end
+  local b = mk_buf({ "* Task", "  SCHEDULED: <2026-05-01 Fri 08:00 +1w>" })
+  vim.api.nvim_set_current_buf(b)
+  sched.set_schedule({ bufnr = b, line = 1, spec = "++2" })
+  assert_eq(get_lines(b)[2], "  SCHEDULED: <2026-05-03 Sun 08:00 +1w>", "++2 from the stamp")
+  sched.set_schedule({ bufnr = b, line = 1, spec = "++1 10:00-11:30" })
+  assert_eq(get_lines(b)[2], "  SCHEDULED: <2026-05-04 Mon 10:00-11:30 +1w>", "typed time")
+  sched.set_schedule({ bufnr = b, line = 1, spec = "tomorrow" })
+  assert_eq(get_lines(b)[2], "  SCHEDULED: <2026-05-04 Mon 10:00-11:30 +1w>", "refused")
+  assert_eq(warned[1], "unrecognised date: tomorrow", "refusal reported")
+  local d = mk_buf({ "* Task" })
+  sched.set_deadline({ bufnr = d, line = 1, spec = "2026-06-01" })
+  assert_eq(get_lines(d)[2], "  DEADLINE: <2026-06-01 Mon>", "deadline from a spec")
+  notify.warn = warn
+end
+
 io.write("schedule ok\n")
 os.exit(0)
