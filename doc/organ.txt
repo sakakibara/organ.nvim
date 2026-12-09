@@ -1105,11 +1105,13 @@ Calendar                                               *organ-config-calendar*
     Typed entry: `i` opens an input line under the calendar.  The
     answer is read as the date prompt reads it (see `%^t` in
     |organ-config-capture-templates|), against the calendar's starting
-    date and time, or the date the grid was moved to; the selection
+    date and time (now, when there is no date to change), or the date
+    the grid or an earlier answer moved to; the selection
     and the time field follow it as you type and the line below shows
     the reading.  `<CR>` picks it (an answer that cannot be read is
     refused and the line stays), `<Esc>` returns to the grid.  An
-    answer without a time leaves the time field as it was.
+    answer without a time leaves the time field as it was when typing
+    began.
 
 ------------------------------------------------------------------------------
 Fold                                                       *organ-config-fold*

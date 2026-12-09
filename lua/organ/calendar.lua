@@ -715,7 +715,14 @@ function M._apply_answer(bufnr, answer)
   local d = os.date("*t", r.time)
   s.selected_iso = format_iso(d.year, d.month, d.day)
   s.year, s.month = d.year, d.month
-  if r.with_time and s.time then
+  -- The time field as typing began, so an answer without a time leaves
+  -- it as it was rather than as an earlier answer set it.
+  if s.time and not s.time_base then
+    s.time_base = vim.deepcopy(s.time)
+  end
+  if s.time and not r.with_time then
+    s.time = vim.deepcopy(s.time_base)
+  elseif s.time then
     s.time.active = true
     s.time.start_h, s.time.start_m = d.hour, d.min
     if r.end_hm then
@@ -752,6 +759,7 @@ local function _close_input(bufnr, focus_grid)
   end
   local ibuf = s.input_buf
   s.input_buf = nil
+  s.time_base = nil
   vim.b[bufnr].organ_calendar = s
   if vim.api.nvim_buf_is_valid(ibuf) then
     vim.b[ibuf].organ_calendar_closing = true
@@ -806,6 +814,11 @@ function M._open_input(bufnr)
     M._confirm(bufnr)
   end
   local function back()
+    local st = vim.b[bufnr].organ_calendar
+    if st then
+      st.grid_iso = st.selected_iso
+      vim.b[bufnr].organ_calendar = st
+    end
     _close_input(bufnr, true)
     _refresh(bufnr)
   end
@@ -1044,7 +1057,12 @@ function M.pick(opts, callback)
   if opts.time then
     time_state = M._time_new(opts.prefill_time)
   end
+  -- Without a date to change the default is now, as `org-read-date`'s.
   local default_hour, default_min = 0, 0
+  if not opts.initial then
+    local now = os.date("*t")
+    default_hour, default_min = now.hour, now.min
+  end
   if opts.prefill_time and opts.prefill_time.start then
     local h, mi = opts.prefill_time.start:match("^(%d%d?):(%d%d)$")
     default_hour, default_min = tonumber(h) or 0, tonumber(mi) or 0

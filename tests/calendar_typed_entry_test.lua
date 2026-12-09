@@ -120,6 +120,70 @@ do
   check("+0 is today whatever the grid", got.iso == today_plus(0), got.iso)
 end
 
+-- 5b. An absolute typed field wins over a moved grid; the grid gives the
+-- fields the answer leaves out.
+do
+  local buf, got = open({ initial = "2026-05-01", time = true })
+  vim.b[buf].organ_calendar = calendar._move_selection(vim.b[buf].organ_calendar, 40)
+  type_answer(buf, "jun 3")
+  feed("<CR>")
+  check("typed month and day win over the grid", got.iso and got.iso:sub(6) == "06-03", got.iso)
+end
+
+-- 5c. An answer without a time leaves the time field as typing began,
+-- not as an earlier answer set it.
+do
+  local buf, got = open({ initial = "2026-05-01", time = true, prefill_time = { start = "08:00" } })
+  calendar._open_input(buf)
+  calendar._apply_answer(buf, "fri 15:00")
+  calendar._apply_answer(buf, "fri")
+  calendar._confirm(buf)
+  check(
+    "the prefilled time comes back",
+    got.time and got.time.start == "08:00",
+    vim.inspect(got.time)
+  )
+  buf, got = open({ initial = "2026-05-01", time = true })
+  calendar._open_input(buf)
+  calendar._apply_answer(buf, "9am")
+  calendar._apply_answer(buf, "")
+  calendar._confirm(buf)
+  check("no time comes back as none", got.time == nil, vim.inspect(got.time))
+end
+
+-- 5d. After <Esc>, typing again counts from the date on screen.
+do
+  local buf, got = open({ initial = "2026-05-01", time = true })
+  local ibuf = type_answer(buf, "++3")
+  vim.api.nvim_exec_autocmds("TextChanged", { buffer = ibuf })
+  vim.api.nvim_set_current_buf(ibuf)
+  feed("<Esc>")
+  calendar._open_input(buf)
+  check(
+    "reopening keeps the selection",
+    vim.b[buf].organ_calendar.selected_iso == "2026-05-04",
+    vim.b[buf].organ_calendar.selected_iso
+  )
+  vim.api.nvim_buf_set_lines(vim.api.nvim_get_current_buf(), 0, 1, false, { "++1" })
+  feed("<CR>")
+  check("++1 counts from the date on screen", got.iso == "2026-05-05", got.iso)
+end
+
+-- 5e. Without a date to change, the default is now, as Emacs's.
+do
+  local before = os.time()
+  local buf, got = open({ time = true })
+  type_answer(buf, "+2h")
+  feed("<CR>")
+  local after = os.time()
+  local function hm(t)
+    return os.date("%Y-%m-%d %H:%M", t + 7200)
+  end
+  local want = { [hm(before)] = true, [hm(after)] = true }
+  local have = got.iso and got.time and (got.iso .. " " .. got.time.start)
+  check("+2h counts from now", have and want[have], tostring(have))
+end
+
 -- 6. The schedule prefill reads the time past a cookie.
 do
   local parse = require("organ.schedule")._parse_ts_time
