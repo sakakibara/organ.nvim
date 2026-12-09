@@ -189,7 +189,10 @@ do
   )
 end
 do
-  local b = mkbuf({ "<2026-05-04 Mon>--<2026-05-06 Wed> 2d old" })
+  local b = vim.api.nvim_create_buf(true, false)
+  vim.bo[b].filetype = "org"
+  vim.api.nvim_buf_set_lines(b, 0, -1, false, { "<2026-05-04 Mon>--<2026-05-06 Wed> 2d old" })
+  vim.bo[b].modified = false
   local got = run_bang(b)
   check(
     "text equal to the new value is left as it is",
@@ -197,6 +200,29 @@ do
     got
   )
   check("and the buffer is not modified", not vim.bo[b].modified)
+  vim.api.nvim_buf_delete(b, { force = true })
+end
+for _, c in ipairs({
+  { " 2days off", " 2d 2days off" },
+  { " 2d 03:00", " 2d 2d 03:00" },
+  { " 2dx", " 2d 2dx" },
+}) do
+  local b = mkbuf({ "<2026-05-04 Mon>--<2026-05-06 Wed>" .. c[1] })
+  local got = run_bang(b)
+  check(
+    ("text only starting with the new value stays: [%s]"):format(c[1]),
+    got == "<2026-05-04 Mon>--<2026-05-06 Wed>" .. c[2],
+    got
+  )
+end
+do
+  local b = mkbuf({ "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 11:00> 01:00:30" })
+  local got = run_bang(b)
+  check(
+    "a longer clock time is user text",
+    got == "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 11:00> 01:00 01:00:30",
+    got
+  )
 end
 do
   local b = mkbuf({ "<2026-01-01 Thu 10:00>--<2026-01-01 Thu 12:30>" })
@@ -234,6 +260,11 @@ do
         == "CLOCK: [2026-01-01 Thu 10:00]--[2025-12-31 Wed 12:30] => -21:30",
     vim.api.nvim_buf_get_lines(b, 0, -1, false)[1]
   )
+end
+do
+  local b = mkbuf({ "CLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 11:00] foo => 9:00" })
+  local sum = timestamp.update_clock_sum(b, 1)
+  check("the sum is the one appended after other text", sum == " 1:00", tostring(sum))
 end
 do
   local b = mkbuf({ "not a clock line" })

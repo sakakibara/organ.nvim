@@ -4393,8 +4393,9 @@ MISCELLANEOUS                                             *organ-cmd-misc-ext*
     session that has not been edited since, or text equal to the new
     value (then nothing changes).  Any other text, such as a `09:30`
     you typed, stays after the new value.  After the file is
-    reloaded, a value whose range has changed since is no longer known
-    as the command's, and the new value is written beside it.
+    reloaded, or the value is undone and redone, a value whose range
+    has changed since is no longer known as the command's, and the new
+    value is written beside it.
 
     On a closed `CLOCK:` line both stamps are rewritten with their
     weekdays and the `=>` sum is recomputed instead, negative when the

@@ -121,20 +121,41 @@ local function own_value(bufnr, row, col)
   end
 end
 
+-- The whole duration-shaped value at the start of `tail`, the forms this
+-- command writes, or nil.
+local function value_at(tail)
+  for _, pat in ipairs({
+    "^( *%-? *%d+d %d%d:%d%d)",
+    "^( *%-? *%d+d)",
+    "^( *%-? *%d%d:%d%d)",
+  }) do
+    local v = tail:match(pat)
+    if v and not tail:sub(#v + 1):match("^%S") then
+      return v
+    end
+  end
+end
+
 -- Write ` <compact>` right after the range ending at byte `at` of line
 -- `row`, replacing the value there only when it is the command's own or
--- already equals the new one; any other text stays after it.
+-- already equals the new one; any other text stays after it.  False
+-- when the line already held the value.
 local function write_value(bufnr, row, at, compact)
   local value = " " .. compact
   local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ""
   local end_col, id = own_value(bufnr, row, at)
   if not end_col then
-    if line:sub(at + 1, at + #value) == value then
-      return
+    if value_at(line:sub(at + 1)) == value then
+      return false
     end
     end_col = at
   end
   obuf.set_text(bufnr, row, at, row, end_col, { value })
+  for b in pairs(written) do
+    if not vim.api.nvim_buf_is_valid(b) then
+      written[b] = nil
+    end
+  end
   written[bufnr] = written[bufnr] or {}
   if id then
     vim.api.nvim_buf_del_extmark(bufnr, ns, id)
@@ -147,6 +168,7 @@ local function write_value(bufnr, row, at, compact)
     end_right_gravity = false,
   })
   written[bufnr][id] = value
+  return true
 end
 
 -- Emacs org-clock-update-time-maybe: on a closed CLOCK line, C-c C-y
@@ -160,7 +182,7 @@ function M.update_clock_sum(bufnr, line)
     return nil
   end
   obuf.set_lines(bufnr, line - 1, line, { new })
-  return new:match(" => (.*)$")
+  return new:match(".* => (.*)$")
 end
 
 M.commands = {
@@ -182,8 +204,11 @@ M.commands = {
         require("organ.notify").info(vim.trim(res.text))
         return
       end
-      write_value(bufnr, line - 1, res.at, res.compact)
-      require("organ.notify").info("time difference inserted")
+      if write_value(bufnr, line - 1, res.at, res.compact) then
+        require("organ.notify").info("time difference inserted")
+      else
+        require("organ.notify").info("time difference already there")
+      end
     end,
     bang = true,
     desc = "Report the duration of the timestamp range on this line (Emacs C-c C-y; `!` inserts it)",
