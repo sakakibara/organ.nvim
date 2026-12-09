@@ -18,8 +18,9 @@ Each answer is generated with a label:
 
 | Label | Answers | Must |
 |-------|---------|------|
-| grammar | forms organ accepts: empty and `.`, relative specs (signs, counts, units, weekday names, with a time), ISO and slash and dotted dates, month names with day and year, bare days and years, ISO weeks, clock times and ranges, a time with a weekday | equal Emacs, except in the classes below |
+| grammar | forms organ accepts: empty and `.`, relative specs (signs, counts, units, weekday names, with a time), ISO, compact, slash and dotted dates, month names with a day, a year or both in either order, bare days and years, ISO weeks, clock times and ranges, a time with a weekday | equal Emacs, except in the classes below |
 | TD-123 | grammar forms Emacs misreads, generated on purpose (uppercase units, dotted dates without the trailing dot or with a two-digit year) | be read (not refused) |
+| TD-128 | dates before 1900 (ISO, slash, dotted, after a month name, a bare year from 111) | be refused |
 | noise | answers outside organ's grammar (`tomorrow`, `1 hour`, `10:00 +1d`) | be refused (TD-91) |
 
 ## Classes
@@ -28,8 +29,8 @@ A grammar answer may differ from Emacs only when:
 
 | Class | When |
 |-------|------|
-| TD-126 | Emacs printed ` forced`: it clamped the year |
+| TD-126 | Emacs printed ` forced` (it clamped the year), and organ read a year from 1900 on with everything else equal, or with both dates between Feb 28 and Mar 3 where the moved year changed how the day carries |
 | TD-127 | the answer's range end has a one-digit hour, which organ pads and Emacs writes as typed |
-| TD-123 | the answer holds an uppercase unit, a dotted date Emacs's dotted regexp does not take, ISO weekday 7, a time range with an am/pm or `h` part, or a duration that ends past midnight |
+| TD-123 | the answer holds an uppercase unit, a dotted date Emacs's dotted regexp does not take, ISO weekday 7, a compact `YYYYMMDD` date (Emacs reads it as a year), a time range with an am/pm or `h` part, or a duration that ends past midnight |
 
 The gate checks each class's ID in `ids.tsv` before accepting it.

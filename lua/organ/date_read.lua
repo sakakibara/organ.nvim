@@ -91,7 +91,7 @@ end
 -- week `week` of `year`.  January 4 always falls in ISO week 1.
 local function iso_week_date(year, week, dow)
   local jan4 = os.time({ year = year, month = 1, day = 4, hour = 12 })
-  if not jan4 then
+  if not jan4 or jan4 == -1 then
     return nil
   end
   local jan4_dow = (os.date("*t", jan4).wday + 5) % 7 + 1
@@ -298,9 +298,11 @@ local function prefer_future_option()
   return v
 end
 
+-- nil for a date before 1900, which mktime cannot represent everywhere
+-- (macOS), so it is refused on every system rather than misread.
 local function encode(y, mo, d, h, mi)
   local ok, t = pcall(os.time, { year = y, month = mo, day = d, hour = h, min = mi, sec = 0 })
-  if not ok then
+  if not ok or not t or t == -1 or os.date("*t", t).year < 1900 then
     return nil
   end
   return t
@@ -368,8 +370,17 @@ function M.parse(answer, now, default, opts)
       return nil
     end
     tmonth = f.month_name
-    tday = f.nums[1] and f.nums[1].value
-    tyear = f.nums[2] and parse_time_year(f.nums[2].value)
+    -- Each number takes the day if free and in 1..31, else the year;
+    -- one that fits neither is refused (Emacs drops it).
+    for _, num in ipairs(f.nums) do
+      if not tday and num.value >= 1 and num.value <= 31 then
+        tday = num.value
+      elseif not tyear then
+        tyear = parse_time_year(num.value)
+      else
+        return nil
+      end
+    end
   elseif #f.nums == 1 then
     if f.weekday then
       return nil

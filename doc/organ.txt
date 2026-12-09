@@ -378,7 +378,8 @@ Capture                                                 *organ-config-capture*
                  ISO week dates (`2026-W12-3`), clock times and time ranges
                  (`8:00-10:00`).  A day or month already past rolls forward
                  (|organ-config-calendar-read_date_prefer_future|); a
-                 two-digit year reads as Org reads it (`5/30/60` is 1960).
+                 two-digit year reads as Org reads it (`5/30/60` is 1960);
+                 a date before 1900 is refused.
                  `%^T` adds the time, `%^u` and `%^U` write the
                  inactive form.  An answer that cannot be read is refused
                  and asked again, never resolved to today.

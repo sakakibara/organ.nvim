@@ -13,7 +13,13 @@ local ITEMS = 3000
 
 -- Each class is an inventory ID; the gate accepts a class only while
 -- ids.tsv rules that ID in a way that allows a difference.
-local CLASSES = { ["TD-91"] = true, ["TD-123"] = true, ["TD-126"] = true, ["TD-127"] = true }
+local CLASSES = {
+  ["TD-91"] = true,
+  ["TD-123"] = true,
+  ["TD-126"] = true,
+  ["TD-127"] = true,
+  ["TD-128"] = true,
+}
 
 local function new_rng(seed)
   local s = seed * 7919 % 2147483646 + 1
@@ -118,6 +124,15 @@ local function answer(int)
       string.format("%d.%d.", d, m),
       string.format("%04d%02d%02d", y, m, d),
     }
+    if int(1, 15) == 1 then
+      local old = int(1000, 1899)
+      return maybe_time(pick(int, {
+        string.format("%04d-%02d-%02d", old, m, d),
+        string.format("%d/%d/%04d", m, d, old),
+        string.format("%d.%d.%04d", d, m, old),
+      })),
+        "TD-128"
+    end
     local k = int(1, #forms + 2)
     if k == #forms + 1 then
       return maybe_time(string.format("%d.%d.%d", d, m, y % 100)), "TD-123"
@@ -133,10 +148,21 @@ local function answer(int)
       int(1, 31) .. " " .. mon,
       mon .. " " .. int(1, 31) .. " " .. int(1960, 2045),
       mon .. " " .. int(1, 31) .. " " .. int(0, 99),
+      mon .. " " .. int(0, 99),
+      int(32, 99) .. " " .. mon,
+      mon .. " " .. int(1900, 2045),
+      int(1900, 2045) .. " " .. mon,
+      mon .. " " .. (int(1, 2) == 1 and int(32, 99) or int(1900, 2045)) .. " " .. int(1, 31),
     }
+    if int(1, 15) == 1 then
+      return maybe_time(mon .. " " .. int(1000, 1899)), "TD-128"
+    end
     return maybe_time(pick(int, forms)), "grammar"
   elseif r <= 14 then
     local n = int(1, 3) == 1 and int(32, 2045) or int(1, 31)
+    if n >= 111 and n < 1900 then
+      return maybe_time(tostring(n)), "TD-128"
+    end
     return maybe_time(tostring(n)), "grammar"
   elseif r <= 15 then
     local w = int(1, 53)
@@ -182,6 +208,8 @@ local function misread(answer)
       return true -- a dotted date Emacs's dotted regexp does not take
     elseif tok:match("w%d+%-7$") then
       return true -- ISO weekday 7, past Emacs's -0..-6
+    elseif tok:match("^%d%d%d%d%d%d%d%d$") then
+      return true -- a compact YYYYMMDD date, which Emacs reads as a year
     end
     local h, mi, dh, dmi = tok:match("^(%d+):(%d%d)%+(%d+):(%d%d)$")
     if h and (h * 60 + mi + dh * 60 + dmi) >= 1440 then
@@ -331,9 +359,26 @@ for i, it in ipairs(items) do
   elseif it.label == "grammar" then
     stats.grammar = stats.grammar + 1
     ok = got == emacs
-    if not ok and (forced or misread(it.answer) or padded_end(it.answer, emacs, got)) then
+    -- TD-126: Emacs moved the year; organ keeps it (1900 on) and agrees
+    -- on everything else, except where the moved year changed how a day
+    -- past February's end carries (Feb 29 in one year, March in the other).
+    local function feb_end(line)
+      local md = line:sub(6, 10)
+      return md == "02-28" or md == "02-29" or (md >= "03-01" and md <= "03-03")
+    end
+    local kept_year = forced
+      and r ~= nil
+      and tonumber(got:sub(1, 4)) >= 1900
+      and (
+        got:sub(5) == emacs:sub(5)
+        or (feb_end(got) and feb_end(emacs) and got:sub(11) == emacs:sub(11))
+      )
+    if not ok and (kept_year or misread(it.answer) or padded_end(it.answer, emacs, got)) then
       ok, stats.classed = true, stats.classed + 1
     end
+  elseif it.label == "TD-128" then
+    ok = r == nil
+    stats.classed = stats.classed + (ok and 1 or 0)
   else
     ok = r ~= nil
     if ok and got ~= emacs then

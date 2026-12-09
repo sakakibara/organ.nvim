@@ -1,8 +1,9 @@
--- Answers typed at the `%^t`-family capture date prompt.
+-- organ.date_read: answers typed at a date prompt (capture's `%^t`
+-- family, the picker's typed entry, `:Org schedule <answer>`).
 --
 -- Expected values were taken from `emacs --batch -Q -l org` driving
 -- `org-read-date` and `org-insert-timestamp`, with today fixed at
--- 2026-09-05 (a Saturday).
+-- 2026-09-05 (a Saturday) in blocks 1-6.
 -- Run via: nvim --headless -l tests/date_read_test.lua
 
 local root = vim.fn.getcwd()
@@ -105,7 +106,7 @@ do
   assert(why == nil)
 end
 
--- 5. The default (the date being changed) and prefer-future, against
+-- 6. The default (the date being changed) and prefer-future, against
 -- `org-read-date` with now Mon 2026-05-04 09:30 and the default given.
 do
   local dr = require("organ.date_read")
@@ -146,6 +147,16 @@ do
     { "5/30/60", def, nil, "1960-05-30 07:15 -" },
     { "5/30/2050", def, nil, "2050-05-30 07:15 -" },
     { "tomorrow", def, nil, "refused" },
+    -- with a month name each number takes the day if free and in
+    -- 1..31, else the year; Emacs drops a third (organ refuses it)
+    { "sep 2026", now, nil, "2026-09-04 09:30 -" },
+    { "2026 sep", now, nil, "2026-09-04 09:30 -" },
+    { "sep 45", now, nil, "2045-09-04 09:30 -" },
+    { "sep 0", now, nil, "2000-09-04 09:30 -" },
+    { "sep 99", now, nil, "1999-09-04 09:30 -" },
+    { "sep 45 10", now, nil, "2045-09-10 09:30 -" },
+    { "sep 10 0", now, nil, "2000-09-10 09:30 -" },
+    { "sep 32 33", now, nil, "refused" },
   }
   for _, c in ipairs(cases) do
     local got = read(c[1], c[2], c[3])
@@ -153,5 +164,21 @@ do
   end
 end
 
-io.write("capture date answer ok\n")
+-- 7. A date before 1900 cannot be represented on every system; it is
+-- refused rather than read as another date.
+do
+  local dr = require("organ.date_read")
+  local now = os.time({ year = 2026, month = 5, day = 4, hour = 9, min = 30, sec = 0 })
+  for _, answer in ipairs({ "1500", "sep 1500", "1/1/111", "1800-W01-1", "1899-12-31" }) do
+    local r = dr.parse(answer, now, now)
+    assert(
+      r == nil,
+      ("%q -> %s, want a refusal"):format(answer, r and os.date("%Y-%m-%d", r.time) or "")
+    )
+  end
+  local r = dr.parse("1900-03-04", now, now)
+  assert(r and os.date("%Y-%m-%d", r.time) == "1900-03-04")
+end
+
+io.write("date_read ok\n")
 os.exit(0)
