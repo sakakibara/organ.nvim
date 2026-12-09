@@ -1,7 +1,9 @@
 # shift gate: items, canonical stamps and classes
 
 The gate generates lines holding timestamps (planning lines, plain stamps,
-CLOCK lines) from five fixed seeds and shifts every column of every stamp
+a stamp after a diary sexp, and CLOCK lines: indented or not, any case,
+one or two stamps joined by one or two dashes, with a sum, none, trailing
+text, a bracketed word, or text before an old sum) from five fixed seeds and shifts every column of every stamp
 through Emacs's `org-timestamp-change` (`emacs.el`, as `org-timestamp-up`
 and `-down` call it, with a prefix argument when the item has a count)
 and through `organ.timestamp_shift`. It runs under `TZ=UTC` and
@@ -36,9 +38,15 @@ inventory ID the gate checks in `ids.tsv`:
 ## Other stamps
 
 On every other stamp (TD-121) organ must keep its invariants: a bracket
-toggle changes the two brackets only; any other shift keeps every stamp
-of the line with its tail and number of cookies, and leaves the shifted
-stamp, and both stamps of a CLOCK line, with a weekday matching the date.
+toggle changes the two brackets only. Any other shift keeps the text
+outside the stamps (on a two-stamp CLOCK line, the old sum right after the
+second stamp is replaced and other text kept before the new one), and the
+result re-parses to the same parts except the shifted one: a date or time
+unit changes only the shifted stamp's date and times, keeping which of
+them it has; a cookie unit changes only that cookie's number or unit.
+The shifted stamp, and both stamps of a CLOCK line, carry the weekday of
+their date. A shift writes one space before the weekday, the time and
+each cookie, whatever spacing the stamp had.
 
 ## Skipped items
 

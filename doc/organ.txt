@@ -859,8 +859,9 @@ Inline editing                                      *organ-config-inline-edit*
                                      *organ-config-inline-edit-month_overflow*
     `inline_edit.month_overflow` (bool, default: `false`)
     A month or year shift of a timestamp clamps the day to the target
-    month's last day (`<2026-01-31>` plus a month is `<2026-02-28>`).
-    `true` overflows into the next month as Emacs does (`<2026-03-03>`).
+    month's last day (`<2026-01-31 Sat>` plus a month is
+    `<2026-02-28 Sat>`).  `true` overflows into the next month as Emacs
+    does (`<2026-03-03 Tue>`).
 
 ------------------------------------------------------------------------------
 Timestamps                                            *organ-config-timestamp*
@@ -2053,9 +2054,10 @@ Inline editing                                         *organ-cmd-inline-edit*
     opening or closing bracket the stamp toggles between active and
     inactive.  A count given to `<C-a>` multiplies the step; without
     one, a minute steps by |organ-config-timestamp-rounding_minutes|.
-    The weekday is rewritten for the new date and every other part of
-    the stamp is kept, and on a `CLOCK:` line the `=>` duration is
-    recomputed.  A diary sexp stamp is not shifted.
+    The weekday is rewritten for the new date, hours are written with
+    two digits, the weekday, time and each cookie get one space before
+    them, and every other part of the stamp is kept; on a `CLOCK:` line
+    the `=>` duration is recomputed.  A diary sexp stamp is not shifted.
 
 *:Org-decrement*
     `:Org decrement`

@@ -247,4 +247,48 @@ do
   assert_eq(get_line(b, 1), "  <2026-04-27 Mon>", "weekday position triggers day shift")
 end
 
+-- A `<%%` that opens no diary sexp does not block the stamp after it.
+do
+  local b = mk_buf({ "Use <%% in shell, due <2026-05-04 Mon>" })
+  press_at(b, 1, 31, "inc")
+  assert_eq(get_line(b, 1), "Use <%% in shell, due <2026-05-05 Tue>", "stray <%% ignored")
+end
+
+-- Dates before 1900 shift as dates, not as the system's error value.
+do
+  local b = mk_buf({ "<1800-01-01 Wed 10:00>" })
+  press_at(b, 1, 9, "inc")
+  assert_eq(get_line(b, 1), "<1800-01-02 Thu 10:00>", "pre-1900 day")
+  press_at(b, 1, 6, "dec")
+  assert_eq(get_line(b, 1), "<1799-12-02 Mon 10:00>", "pre-1900 month")
+  press_at(b, 1, 20, "inc")
+  assert_eq(get_line(b, 1), "<1799-12-02 Mon 10:05>", "pre-1900 minute")
+  b = mk_buf({ "CLOCK: [1899-12-31 Sun 23:00]--[1900-01-01 Mon 01:00] =>  9:99" })
+  press_at(b, 1, 27, "inc")
+  assert_eq(
+    get_line(b, 1),
+    "CLOCK: [1899-12-31 Sun 23:05]--[1900-01-01 Mon 01:00] =>  1:55",
+    "CLOCK across 1900"
+  )
+end
+
+-- Each cookie is written with one space before it.
+do
+  local b = mk_buf({ "<2026-05-04  Mon  09:30  +1w  -2d>" })
+  press_at(b, 1, 10, "inc")
+  assert_eq(get_line(b, 1), "<2026-05-05 Tue 09:30 +1w -2d>", "cookie spacing")
+end
+
+-- `timestamp.rounding_minutes[2]` is the minute step without a count.
+do
+  local bc = require("organ.buf_config")
+  local b = mk_buf({ "<2026-05-04 Mon 09:32>" })
+  bc.set(b, "timestamp.rounding_minutes", { 0, 1 })
+  press_at(b, 1, 20, "inc")
+  assert_eq(get_line(b, 1), "<2026-05-04 Mon 09:33>", "a step of 1")
+  bc.set(b, "timestamp.rounding_minutes", { 0, 15 })
+  press_at(b, 1, 20, "inc")
+  assert_eq(get_line(b, 1), "<2026-05-04 Mon 09:45>", "a step of 15 rounds first")
+end
+
 io.write("inline_edit date ok\n")

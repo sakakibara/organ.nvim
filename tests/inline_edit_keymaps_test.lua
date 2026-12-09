@@ -37,5 +37,14 @@ assert(cmd("decrement"), "OrgDecrement registered")
 local p = has_keymap("<C-a>")
 assert(p and p.desc and p.desc ~= "", "<C-a> has desc")
 
+-- A count typed before the key multiplies the step.
+vim.api.nvim_buf_set_lines(b, 0, -1, false, { "<2026-05-04 Mon 09:30>" })
+vim.api.nvim_win_set_cursor(0, { 1, 9 })
+vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("3<C-a>", true, false, true), "x", false)
+assert_eq(vim.api.nvim_buf_get_lines(b, 0, 1, false)[1], "<2026-05-07 Thu 09:30>", "3<C-a>")
+vim.api.nvim_win_set_cursor(0, { 1, 20 })
+vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("2<C-x>", true, false, true), "x", false)
+assert_eq(vim.api.nvim_buf_get_lines(b, 0, 1, false)[1], "<2026-05-07 Thu 09:28>", "2<C-x> minutes")
+
 vim.api.nvim_buf_delete(b, { force = true })
 io.write("inline_edit keymaps ok\n")

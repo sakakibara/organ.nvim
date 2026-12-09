@@ -131,12 +131,23 @@ local function gen_stamp(int, open)
 end
 
 local function gen_line(int)
-  if int(1, 7) == 1 then
+  if int(1, 5) == 1 then
+    -- CLOCK lines: indented or not, either case, one or two stamps, a
+    -- sum or none, trailing text, a bracketed word.
+    local head = ({ "CLOCK: ", "  CLOCK: ", "clock: ", "\tClock: " })[int(1, 4)]
     local a = gen_stamp(int, "[")
+    if int(1, 6) == 1 then
+      return head .. a
+    end
     local b = gen_stamp(int, "[")
-    return "CLOCK: " .. a .. "--" .. b .. " =>  1:30"
+    local tail = ({ " =>  1:30", "", " =>  1:30 foo", " [foo]", " foo => 9:00" })[int(1, 5)]
+    return head .. a .. ({ "--", "-" })[int(1, 2)] .. b .. tail
   end
   local s = gen_stamp(int, int(1, 2) == 1 and "<" or "[")
+  if int(1, 12) == 1 then
+    -- A diary sexp beside the stamp: only the stamp shifts.
+    return "<%%(diary-float t 4 2)> " .. s
+  end
   return (int(1, 3) == 1 and "SCHEDULED: " or "") .. s
 end
 
@@ -245,11 +256,41 @@ local function class_of(line, col, n, counted, overflow, result)
   return nil
 end
 
--- organ's invariants on a stamp outside the canonical shape (TD-121):
--- a bracket toggle changes the two brackets only; any other shift keeps
--- every stamp of the line, with its tail and number of cookies, and
--- leaves the shifted stamp (and both stamps of a CLOCK line) with a
--- weekday matching its date.
+-- The parts of stamp `q` of `line` a shift reads, cookies without their
+-- leading spaces.
+local function parts_of(line, q)
+  local cookies = {}
+  for i, c in ipairs(q.cookies) do
+    cookies[i] = line:sub(c.b + 1, c.e):gsub("^[ \t]+", "")
+  end
+  return {
+    date = { q.y, q.m, q.d },
+    time = { q.h or false, q.mi or false },
+    ["end"] = { q.eh or false, q.emi or false },
+    cookies = cookies,
+    tail = line:sub(q.tail.b + 1, q.tail.e),
+    brackets = q.open .. q.close,
+  }
+end
+
+local DATE_UNITS = {
+  year = true,
+  month = true,
+  day = true,
+  hour = true,
+  minute = true,
+  end_hour = true,
+  end_minute = true,
+}
+
+-- organ's invariants on a stamp outside the canonical shape (TD-121): a
+-- bracket toggle changes the two brackets only.  Any other shift keeps
+-- the text outside the stamps (a CLOCK line's sum recomputed), and the
+-- result re-parses to the same parts except the shifted one: a date or
+-- time unit changes only the shifted stamp's date and times (keeping
+-- which it has), a cookie unit only that cookie's number or unit.  The
+-- shifted stamp, and both stamps of a CLOCK line, carry the weekday of
+-- their date.
 local function invariants(line, col, r)
   if not r then
     return "no result"
@@ -271,20 +312,62 @@ local function invariants(line, col, r)
     return "stamp count changed"
   end
   local clock = line:match("^[ \t]*[Cc][Ll][Oo][Cc][Kk]:") ~= nil
+  local shifted_p = at.find(line, col)
+  for i, c in ipairs(shifted_p.cookies) do
+    c.index = i
+  end
+  local unit, ck = at.unit(shifted_p, col)
+  local prev_b, prev_a = 0, 0
   for k, p in ipairs(before) do
     local q = after[k]
-    if clock or (p.o <= col and col <= p.c) then
+    if line:sub(prev_b + 1, p.o) ~= r.line:sub(prev_a + 1, q.o) then
+      return "text between stamps changed"
+    end
+    prev_b, prev_a = p.c + 1, q.c + 1
+    local shifted = p.o <= col and col <= p.c
+    local a, b = parts_of(line, p), parts_of(r.line, q)
+    if a.brackets ~= b.brackets or a.tail ~= b.tail or #a.cookies ~= #b.cookies then
+      return "brackets, tail or cookie count changed"
+    end
+    local date_shift = shifted and DATE_UNITS[unit]
+    if not date_shift then
+      if not vim.deep_equal({ a.date, a.time, a["end"] }, { b.date, b.time, b["end"] }) then
+        return "date or time changed on an unshifted part"
+      end
+    elseif
+      (a.time[1] == false) ~= (b.time[1] == false)
+      or (a["end"][1] == false) ~= (b["end"][1] == false)
+    then
+      return "a time appeared or vanished"
+    end
+    for i, c in ipairs(a.cookies) do
+      local d = b.cookies[i]
+      if shifted and ck and ck.index == i then
+        if
+          c:match("^[%.%+%-]+") ~= d:match("^[%.%+%-]+")
+          or c:match("[/%[].*$") ~= d:match("[/%[].*$")
+        then
+          return "the edited cookie changed outside its number and unit"
+        end
+      elseif c ~= d then
+        return "a cookie not shifted changed"
+      end
+    end
+    if clock or shifted then
       local wd = os.date("%a", os.time({ year = q.y, month = q.m, day = q.d, hour = 12 }))
       if not q.weekday or r.line:sub(q.weekday.b + 1, q.weekday.e) ~= wd then
         return "weekday does not match the date"
       end
     end
-    if line:sub(p.tail.b + 1, p.tail.e) ~= r.line:sub(q.tail.b + 1, q.tail.e) then
-      return "tail changed"
+  end
+  local rest_b, rest_a = line:sub(prev_b + 1), r.line:sub(prev_a + 1)
+  if clock and #before == 2 then
+    local kept = rest_b:match("^[ \t]*=>") and "" or rest_b
+    if not rest_a:match("^" .. vim.pesc(kept) .. " => %-?[ %d]%d*:%d%d$") then
+      return "CLOCK sum not recomputed after the kept text"
     end
-    if #p.cookies ~= #q.cookies then
-      return "cookie count changed"
-    end
+  elseif rest_b ~= rest_a then
+    return "text after the stamps changed"
   end
   return nil
 end
@@ -405,10 +488,10 @@ for _, zone in ipairs(ZONES) do
       local ambiguous = zone ~= "UTC"
         and ((want[i] or ""):match("2026%-11%-01 %a+ 0?1:") or got:match("2026%-11%-01 %a+ 0?1:"))
       local clock_other = false
-      if it.line:match("^CLOCK:") then
+      if it.line:match("^[ \t]*[Cc][Ll][Oo][Cc][Kk]:") then
         -- Every stamp of a CLOCK line takes part in its duration.
-        for st in it.line:gmatch("%[[^%]]*%]") do
-          if not canonical(st) then
+        for _, q in ipairs(stamps_of(it.line)) do
+          if not canonical(it.line:sub(q.o + 1, q.c + 1)) then
             clock_other = true
           end
         end

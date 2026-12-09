@@ -20,11 +20,54 @@ local function days_in_month(y, m)
   return 31
 end
 
+-- Days since 1970-01-01 of a proleptic Gregorian date (Hinnant).
+local function days_from_civil(y, m, d)
+  y = y - (m <= 2 and 1 or 0)
+  local era = math.floor(y / 400)
+  local yoe = y - era * 400
+  local doy = math.floor((153 * (m + (m > 2 and -3 or 9)) + 2) / 5) + d - 1
+  return era * 146097 + yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy - 719468
+end
+
+local function civil_from_days(z)
+  z = z + 719468
+  local era = math.floor(z / 146097)
+  local doe = z - era * 146097
+  local yoe = math.floor(
+    (doe - math.floor(doe / 1460) + math.floor(doe / 36524) - math.floor(doe / 146096)) / 365
+  )
+  local doy = doe - (365 * yoe + math.floor(yoe / 4) - math.floor(yoe / 100))
+  local mp = math.floor((5 * doy + 2) / 153)
+  local m = mp + (mp < 10 and 3 or -9)
+  return yoe + era * 400 + (m <= 2 and 1 or 0), m, doy - math.floor((153 * mp + 2) / 5) + 1
+end
+
+-- The fields carried as wall time without a zone, for dates mktime cannot
+-- represent (before 1900 on macOS).
+local function civil(y, mo, d, h, mi)
+  y, mo = y + math.floor((mo - 1) / 12), (mo - 1) % 12 + 1
+  local mins = (days_from_civil(y, mo, 1) + d - 1) * 1440 + h * 60 + mi
+  local days = math.floor(mins / 1440)
+  local cy, cm, cd = civil_from_days(days)
+  local rest = mins - days * 1440
+  local t =
+    { year = cy, month = cm, day = cd, hour = math.floor(rest / 60), min = rest % 60, sec = 0 }
+  t.wday = (days + 4) % 7 + 1
+  return t, mins * 60
+end
+
+local WEEKDAYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
+
 -- Local wall time through mktime, as Emacs's encode-time: out-of-range
--- fields carry, and a time in a DST gap moves.
+-- fields carry, and a time in a DST gap moves.  Dates mktime refuses are
+-- carried without a zone instead of being misread.
 local function encode(y, mo, d, h, mi)
-  local t = os.time({ year = y, month = mo, day = d, hour = h, min = mi, sec = 0 })
-  return os.date("*t", t), t
+  local ok, t = pcall(os.time, { year = y, month = mo, day = d, hour = h, min = mi, sec = 0 })
+  if ok and t and t ~= -1 then
+    return os.date("*t", t), t, false
+  end
+  local f, s = civil(y, mo, d, h, mi)
+  return f, s, true
 end
 
 -- End time moved by `minutes`, wrapping within the day.
@@ -42,7 +85,13 @@ end
 local function render(line, p, t, eh, em, cookies)
   local out = {
     p.open,
-    string.format("%04d-%02d-%02d %s", t.year, t.month, t.day, os.date("%a", os.time(t))),
+    string.format(
+      "%04d-%02d-%02d %s",
+      t.year,
+      t.month,
+      t.day,
+      WEEKDAYS[civil(t.year, t.month, t.day, 0, 0).wday]
+    ),
   }
   local col = {}
   col.weekday_last = p.o + #out[1] + #out[2] - 1
@@ -56,7 +105,7 @@ local function render(line, p, t, eh, em, cookies)
     end
   end
   for _, ck in ipairs(cookies) do
-    out[#out + 1] = ck
+    out[#out + 1] = " " .. ck:gsub("^[ \t]+", "")
   end
   out[#out + 1] = sub(line, p.tail.b, p.tail.e)
   out[#out + 1] = p.close
@@ -142,7 +191,13 @@ local function rewrite(line, p, unit, ck, n, counted, opts)
 end
 
 local function clock_duration(a, b)
-  local s = os.time(a) - os.time(b)
+  local _, ta, ca = encode(a.year, a.month, a.day, a.hour, a.min)
+  local _, tb, cb = encode(b.year, b.month, b.day, b.hour, b.min)
+  if ca ~= cb then
+    ta = select(2, civil(a.year, a.month, a.day, a.hour, a.min))
+    tb = select(2, civil(b.year, b.month, b.day, b.hour, b.min))
+  end
+  local s = ta - tb
   local neg = s < 0
   s = math.abs(s)
   local hh = math.floor(s / 3600)

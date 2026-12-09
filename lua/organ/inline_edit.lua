@@ -5,15 +5,21 @@ local obuf = require("organ.buf")
 local function in_diary_sexp(line_text, col)
   local pos = 1
   while true do
-    local s = line_text:find("<%%", pos, true)
+    local s = line_text:find("<%%(", pos, true)
     if not s then
       return false
     end
-    local e = line_text:find(">", s + 3, true) or #line_text
-    if col + 1 >= s and col + 1 <= e then
+    local e = line_text:find(">", s + 4, true)
+    if not e then
+      return false
+    end
+    -- org-element's diary timestamp: `<%%(SEXP)` and optional text, no `>`.
+    local seg = line_text:sub(s, e)
+    local diary = seg:match("^<%%%%%(.*%)>$") or seg:match("^<%%%%%(.*%)[ \t]+[^>]+>$")
+    if diary and col + 1 >= s and col + 1 <= e then
       return true
     end
-    pos = e + 1
+    pos = s + 1
   end
 end
 
