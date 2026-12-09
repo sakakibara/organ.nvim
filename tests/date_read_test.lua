@@ -13,11 +13,11 @@ local ph = require("organ.capture.placeholder")
 local NOW = os.time({ year = 2026, month = 9, day = 5, hour = 12, min = 0, sec = 0 })
 
 local function stamp(answer, spec)
-  local text, _, warnings = ph.expand(spec or "%^t", {
+  local text, _, why = ph.expand(spec or "%^t", {
     now = NOW,
     prompts = { dates = { answer } },
   })
-  return text, warnings or {}
+  return text, why
 end
 
 -- 1. Forms org accepts, against what Emacs writes for them.
@@ -55,9 +55,9 @@ do
     { "2026-W01-0", "<2026-01-04 Sun>" },
   }
   for _, c in ipairs(cases) do
-    local got, warnings = stamp(c[1])
-    assert(got == c[2], ("%q -> %q, want %q"):format(c[1], got, c[2]))
-    assert(#warnings == 0, ("%q warned unexpectedly"):format(c[1]))
+    local got, why = stamp(c[1])
+    assert(got == c[2], ("%q -> %q, want %q"):format(c[1], tostring(got), c[2]))
+    assert(why == nil, ("%q refused unexpectedly"):format(c[1]))
   end
 end
 
@@ -75,19 +75,16 @@ end
 --    a wrong date used to be written while looking right.
 do
   for _, answer in ipairs({ "tomorrow", "yesterday", "asdf", "??", "not a date" }) do
-    local got, warnings = stamp(answer)
+    local got, why = stamp(answer)
     assert(got == nil, ("%q -> %q, want a refusal"):format(answer, tostring(got)))
-    assert(
-      #warnings == 1 and warnings[1] == "unrecognised date: " .. answer,
-      ("%q: %s"):format(answer, vim.inspect(warnings))
-    )
+    assert(why == "unrecognised date: " .. answer, ("%q: %s"):format(answer, tostring(why)))
   end
   -- Emacs ignores a word it cannot read and keeps the weekday, so
   -- `last tuesday` silently means the NEXT one.  Reporting beats
   -- guessing which direction was meant.
-  local got, warnings = stamp("next tuesday")
+  local got, why = stamp("next tuesday")
   assert(got == nil, got)
-  assert(#warnings == 1)
+  assert(why == "unrecognised date: next tuesday", why)
 end
 
 -- 4. The placeholder letter still decides time and activeness.
@@ -103,9 +100,9 @@ end
 
 -- 5. An empty answer means the default date and reports nothing.
 do
-  local got, warnings = stamp("")
+  local got, why = stamp("")
   assert(got == "<2026-09-05 Sat>", ("empty -> %q"):format(got))
-  assert(#warnings == 0)
+  assert(why == nil)
 end
 
 -- 5. The default (the date being changed) and prefer-future, against

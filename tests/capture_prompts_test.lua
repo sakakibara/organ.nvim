@@ -197,5 +197,27 @@ do
   assert(ctx.prompts.text[1] == "now")
 end
 
+-- 8. An unreadable %^t answer is reported and asked again, prefilled.
+do
+  local original, notify = vim.ui.input, require("organ.notify")
+  local warn = notify.warn
+  local defaults, warned = {}, {}
+  local answers = { "tomorrow", "+1d" }
+  vim.ui.input = function(opts, cb)
+    defaults[#defaults + 1] = opts.default
+    cb(table.remove(answers, 1))
+  end
+  notify.warn = function(msg)
+    warned[#warned + 1] = msg
+  end
+  local ctx = { now = os.time({ year = 2026, month = 4, day = 26, hour = 12, min = 0, sec = 0 }) }
+  local ok = placeholder.prompt_pass("when: %^t", ctx)
+  vim.ui.input, notify.warn = original, warn
+  assert(ok)
+  assert(#defaults == 2 and defaults[2] == "tomorrow", vim.inspect(defaults))
+  assert(warned[1] == "unrecognised date: tomorrow", vim.inspect(warned))
+  assert(ctx.prompts.dates[1] == "+1d", tostring(ctx.prompts.dates[1]))
+end
+
 io.write("capture prompts ok\n")
 os.exit(0)

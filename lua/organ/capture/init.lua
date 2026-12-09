@@ -339,11 +339,9 @@ end
 place = function(template, t, body_str, ctx)
   local template_mod = require("organ.capture.template")
   local placeholder_mod = require("organ.capture.placeholder")
-  local text, cursor_offset, warnings = placeholder_mod.expand(body_str, ctx)
-  for _, warning in ipairs(warnings or {}) do
-    require("organ.notify").warn(warning)
-  end
+  local text, cursor_offset, why = placeholder_mod.expand(body_str, ctx)
   if not text then
+    require("organ.notify").warn(why)
     return
   end
 

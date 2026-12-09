@@ -49,17 +49,14 @@ local function annotation(ctx)
 end
 
 -- Substitution pass. Pure transformation; reads only ctx.
--- Returns (text, cursor_offset_or_nil, warnings), or (nil, nil, {why})
--- when a date answer cannot be read and the capture is refused. Cursor
--- offset is the
+-- Returns (text, cursor_offset_or_nil), or (nil, nil, why) when a date
+-- answer cannot be read and the capture is refused. Cursor offset is the
 -- byte offset of the FIRST %? in the result string (0-based).
--- `warnings` is a (possibly empty) list the caller reports.
 function M.expand(body, ctx)
   ctx = ctx or {}
   local prompts = ctx.prompts or { text = {}, tags = nil, dates = {} }
 
   local out = {}
-  local warnings = {}
   local cursor_offset = nil
   local out_len = 0
   local i = 1
@@ -172,7 +169,7 @@ function M.expand(body, ctx)
           local stamp, why =
             answer_timestamp(answer, ctx.now, n2 == "T" or n2 == "U", n2 == "u" or n2 == "U")
           if not stamp then
-            return nil, nil, { why }
+            return nil, nil, why
           end
           emit(stamp)
           i = i + 3
@@ -188,7 +185,7 @@ function M.expand(body, ctx)
     end
   end
 
-  return table.concat(out), cursor_offset, warnings
+  return table.concat(out), cursor_offset
 end
 
 -- Scan body for the interactive placeholders, in order.
