@@ -135,6 +135,16 @@ local function set_planning_kw(kind, opts)
   end
   local prefill = parse_ts_time(old)
   local initial = old and old:match("^<(%d%d%d%d%-%d%d%-%d%d)")
+  if initial and tonumber(initial:sub(1, 4)) < 1900 then
+    if opts.spec then
+      require("organ.notify").warn(
+        "cannot read a date against " .. initial .. ": dates before 1900 are refused"
+      )
+      return
+    end
+    -- The picker cannot show such a date; it starts on today.
+    initial, prefill = nil, nil
+  end
   if opts.spec then
     local default
     if initial then

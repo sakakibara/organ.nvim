@@ -164,18 +164,34 @@ do
   end
 end
 
--- 7. A date before 1900 cannot be represented on every system; it is
--- refused rather than read as another date.
+-- 7. A date before 1900 cannot be represented on every system, nor one
+-- after 9999 in a stamp; both are refused rather than read as another.
 do
   local dr = require("organ.date_read")
   local now = os.time({ year = 2026, month = 5, day = 4, hour = 9, min = 30, sec = 0 })
-  for _, answer in ipairs({ "1500", "sep 1500", "1/1/111", "1800-W01-1", "1899-12-31" }) do
+  for _, answer in ipairs({
+    "1500",
+    "sep 1500",
+    "1/1/111",
+    "1800-W01-1",
+    "1899-12-31",
+    -- nor after 9999, which a stamp's four-digit year cannot hold
+    "20000",
+    "jan 5 12345",
+    "+8000y",
+  }) do
     local r = dr.parse(answer, now, now)
     assert(
       r == nil,
       ("%q -> %s, want a refusal"):format(answer, r and os.date("%Y-%m-%d", r.time) or "")
     )
   end
+  -- a default before 1900 (mktime's -1 on macOS) refuses every answer
+  local old = os.time({ year = 1850, month = 5, day = 1, hour = 8, min = 0, sec = 0 })
+  for _, answer in ipairs({ "", "++1", "2026-05-01" }) do
+    assert(dr.parse(answer, now, old) == nil, ("%q against 1850"):format(answer))
+  end
+  assert(dr.parse("++1", now, -1) == nil, "against -1")
   local r = dr.parse("1900-03-04", now, now)
   assert(r and os.date("%Y-%m-%d", r.time) == "1900-03-04")
 end

@@ -350,8 +350,11 @@ for i, it in ipairs(items) do
   )
   local got = organ_line(r)
   local emacs = want[i]
-  local forced = emacs:match(" forced$") ~= nil
-  emacs = emacs:gsub(" forced$", "")
+  -- Emacs's reading with its year clamp off, when the clamp moved it.
+  local unforced = emacs:match(" forced=(.*)$")
+  emacs = emacs:gsub(" forced=.*$", "")
+  local forced = unforced ~= nil
+  local uy = unforced and tonumber(unforced:match("^%-?%d+"))
   local ok
   if it.label == "noise" then
     ok = r == nil
@@ -359,22 +362,18 @@ for i, it in ipairs(items) do
   elseif it.label == "grammar" then
     stats.grammar = stats.grammar + 1
     ok = got == emacs
-    -- TD-126: Emacs moved the year; organ keeps it (1900 on) and agrees
-    -- on everything else, except where the moved year changed how a day
-    -- past February's end carries (Feb 29 in one year, March in the other).
-    local function feb_end(line)
-      local md = line:sub(6, 10)
-      return md == "02-28" or md == "02-29" or (md >= "03-01" and md <= "03-03")
-    end
-    local kept_year = forced
-      and r ~= nil
-      and tonumber(got:sub(1, 4)) >= 1900
-      and (
-        got:sub(5) == emacs:sub(5)
-        or (feb_end(got) and feb_end(emacs) and got:sub(11) == emacs:sub(11))
-      )
-    if not ok and (kept_year or misread(it.answer) or padded_end(it.answer, emacs, got)) then
-      ok, stats.classed = true, stats.classed + 1
+    if not ok then
+      if misread(it.answer) or padded_end(it.answer, emacs, got) then
+        ok = r ~= nil
+      elseif forced and (uy < 1900 or uy > 9999) then
+        -- TD-128: a year mktime cannot represent or a stamp cannot hold.
+        ok = r == nil
+      else
+        -- TD-126: Emacs clamped the year; organ reads it as Emacs does
+        -- with the clamp off.
+        ok = forced and got == unforced
+      end
+      stats.classed = stats.classed + (ok and 1 or 0)
     end
   elseif it.label == "TD-128" then
     ok = r == nil
@@ -398,7 +397,7 @@ for i, it in ipairs(items) do
         it.label,
         it.answer,
         emacs,
-        forced and " (forced)" or "",
+        forced and (" (clamp off: " .. unforced .. ")") or "",
         got
       )
     end

@@ -155,6 +155,24 @@ do
   local d = mk_buf({ "* Task" })
   sched.set_deadline({ bufnr = d, line = 1, spec = "2026-06-01" })
   assert_eq(get_lines(d)[2], "  DEADLINE: <2026-06-01 Mon>", "deadline from a spec")
+  local old = mk_buf({ "* Task", "  SCHEDULED: <1850-05-01 Wed 08:00>" })
+  sched.set_schedule({ bufnr = old, line = 1, spec = "++1" })
+  assert_eq(get_lines(old)[2], "  SCHEDULED: <1850-05-01 Wed 08:00>", "pre-1900 stamp kept")
+  assert_eq(
+    warned[#warned],
+    "cannot read a date against 1850-05-01: dates before 1900 are refused",
+    "pre-1900 refusal reported"
+  )
+  local cal = require("organ.calendar")
+  local pick, seen = cal.pick, nil
+  cal.pick = function(o)
+    seen = o
+  end
+  sched.set_schedule({ bufnr = old, line = 1 })
+  cal.pick = pick
+  assert(seen, "the picker opened")
+  assert_eq(seen.initial, nil, "the picker does not start before 1900")
+  assert_eq(seen.prefill_time, nil, "nor take that stamp's time")
   notify.warn = warn
 end
 

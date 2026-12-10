@@ -299,10 +299,12 @@ local function prefer_future_option()
 end
 
 -- nil for a date before 1900, which mktime cannot represent everywhere
--- (macOS), so it is refused on every system rather than misread.
+-- (macOS), or after 9999, which a stamp's four-digit year cannot hold:
+-- refused on every system rather than misread.
 local function encode(y, mo, d, h, mi)
   local ok, t = pcall(os.time, { year = y, month = mo, day = d, hour = h, min = mi, sec = 0 })
-  if not ok or not t or t == -1 or os.date("*t", t).year < 1900 then
+  local year = ok and t and t ~= -1 and os.date("*t", t).year
+  if not year or year < 1900 or year > 9999 then
     return nil
   end
   return t
@@ -322,6 +324,11 @@ function M.parse(answer, now, default, opts)
   now = now or os.time()
   local N = os.date("*t", now)
   local D = os.date("*t", default or now)
+  -- mktime's error value, or a default before 1900: any answer read
+  -- against it could land before 1900 or on the error's date.
+  if default == -1 or D.year < 1900 then
+    return nil
+  end
   local s = vim.trim(answer or "")
   if s == "" then
     return { time = encode(D.year, D.month, D.day, D.hour, D.min) }

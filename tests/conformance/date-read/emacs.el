@@ -5,7 +5,8 @@
 ;;; UTC; PREFER "t", "nil" or "time").  Each item reads ANSWER with
 ;;; `org-read-date' as a prompt would, with now pinned at NOW and DEFAULT
 ;;; as the default time.  OUT gets one line per item:
-;;; "YYYY-MM-DD HH:MM T|-[ end=HH:MM][ forced]".
+;;; "YYYY-MM-DD HH:MM T|-[ end=HH:MM][ forced=LINE]", LINE being the
+;;; answer read again with `org-read-date-force-compatible-dates' nil.
 
 (load (expand-file-name "../_clock.el" (file-name-directory load-file-name)))
 (conformance-clock-pin)
@@ -16,7 +17,7 @@
 (defvar org-time-was-given)
 (defvar org-end-time-was-given)
 
-(defun conformance-date-read--item (now default prefer answer)
+(defun conformance-date-read--read (now default prefer answer)
   (setq conformance-clock--now (conformance-clock--parse now))
   (let* ((org-read-date-prefer-future (pcase prefer ("t" t) ("time" 'time) (_ nil)))
          (org-time-was-given nil)
@@ -24,8 +25,15 @@
          (tm (org-read-date nil t answer nil (conformance-clock--parse default))))
     (concat (format-time-string "%Y-%m-%d %H:%M" tm)
             (if org-time-was-given " T" " -")
-            (if org-end-time-was-given (concat " end=" org-end-time-was-given) "")
-            (if org-read-date-analyze-forced-year " forced" ""))))
+            (if org-end-time-was-given (concat " end=" org-end-time-was-given) ""))))
+
+(defun conformance-date-read--item (now default prefer answer)
+  (let ((line (conformance-date-read--read now default prefer answer)))
+    (if (not org-read-date-analyze-forced-year)
+        line
+      (concat line " forced="
+              (let ((org-read-date-force-compatible-dates nil))
+                (conformance-date-read--read now default prefer answer))))))
 
 (defun conformance-date-read-run (in out)
   (let ((results nil))
