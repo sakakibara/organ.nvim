@@ -176,8 +176,11 @@ do
   type_answer(buf, "+2h")
   feed("<CR>")
   local after = os.time()
+  -- Two hours on the wall clock, as the date reader adds them.
   local function hm(t)
-    return os.date("%Y-%m-%d %H:%M", t + 7200)
+    local d = os.date("*t", t)
+    d.hour, d.sec, d.isdst = d.hour + 2, 0, nil
+    return os.date("%Y-%m-%d %H:%M", os.time(d))
   end
   local want = { [hm(before)] = true, [hm(after)] = true }
   local have = got.iso and got.time and (got.iso .. " " .. got.time.start)

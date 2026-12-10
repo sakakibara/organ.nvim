@@ -1106,7 +1106,8 @@ Calendar                                               *organ-config-calendar*
     answer is read as the date prompt reads it (see `%^t` in
     |organ-config-capture-templates|), against the calendar's starting
     date and time (now, when there is no date to change), or the date
-    the grid or an earlier answer moved to; the selection
+    the grid was moved to, by its keys or by an answer left with
+    `<Esc>`; the selection
     and the time field follow it as you type and the line below shows
     the reading.  `<CR>` picks it (an answer that cannot be read is
     refused and the line stays), `<Esc>` returns to the grid.  An

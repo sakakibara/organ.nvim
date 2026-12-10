@@ -193,7 +193,18 @@ do
   vim.bo[b].filetype = "org"
   vim.api.nvim_buf_set_lines(b, 0, -1, false, { "<2026-05-04 Mon>--<2026-05-06 Wed> 2d old" })
   vim.bo[b].modified = false
+  local notify = require("organ.notify")
+  local info, said = notify.info, nil
+  notify.info = function(msg)
+    said = msg
+  end
   local got = run_bang(b)
+  notify.info = info
+  check(
+    "the command says the value was already there",
+    said == "time difference already there",
+    said
+  )
   check(
     "text equal to the new value is left as it is",
     got == "<2026-05-04 Mon>--<2026-05-06 Wed> 2d old",
