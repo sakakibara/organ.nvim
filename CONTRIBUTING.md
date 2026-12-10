@@ -123,7 +123,7 @@ code -- it only swallows context and hides bugs.
 - `queries/`         -- tree-sitter queries (highlights + injections)
 - `doc/organ.txt`    -- vim help (the reference)
 - `assets/tapes/`    -- VHS tape scripts (source of truth for demos; commit these)
-- `assets/demos/`    -- rendered GIFs (CI-only; gitignored + guard-enforced, never commit)
+- `assets/demos/`    -- rendered GIFs (CI-only, published on the `demos` branch; gitignored, never commit)
 - `assets/`          -- icons, demo assets, macOS notifier helper
 
 ### Sister repositories

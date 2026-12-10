@@ -52,7 +52,7 @@ Click a row to expand.  All demos are auto-rendered from
 <summary><strong>Agenda</strong> — week / day views, log mode, in-place todo cycle</summary>
 
 <p align="center">
-  <img src="assets/demos/agenda.gif" alt="agenda demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/agenda.gif" alt="agenda demo" width="780">
 </p>
 
 </details>
@@ -61,7 +61,7 @@ Click a row to expand.  All demos are auto-rendered from
 <summary><strong>Capture</strong> — quick task / note from any context</summary>
 
 <p align="center">
-  <img src="assets/demos/capture.gif" alt="capture demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/capture.gif" alt="capture demo" width="780">
 </p>
 
 </details>
@@ -70,7 +70,7 @@ Click a row to expand.  All demos are auto-rendered from
 <summary><strong>Refile</strong> — move a subtree to a target outline</summary>
 
 <p align="center">
-  <img src="assets/demos/refile.gif" alt="refile demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/refile.gif" alt="refile demo" width="780">
 </p>
 
 </details>
@@ -79,7 +79,7 @@ Click a row to expand.  All demos are auto-rendered from
 <summary><strong>Roam</strong> — id-linked notes, dailies, backlinks sidebar</summary>
 
 <p align="center">
-  <img src="assets/demos/roam.gif" alt="roam demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/roam.gif" alt="roam demo" width="780">
 </p>
 
 </details>
@@ -88,7 +88,7 @@ Click a row to expand.  All demos are auto-rendered from
 <summary><strong>Babel</strong> — execute src blocks, results inline</summary>
 
 <p align="center">
-  <img src="assets/demos/babel.gif" alt="babel demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/babel.gif" alt="babel demo" width="780">
 </p>
 
 </details>
@@ -97,7 +97,7 @@ Click a row to expand.  All demos are auto-rendered from
 <summary><strong>Cycle</strong> — <code>&lt;S-Tab&gt;</code> SHOW_ALL → OVERVIEW → CONTENTS, <code>&lt;Tab&gt;</code> per-heading</summary>
 
 <p align="center">
-  <img src="assets/demos/cycle.gif" alt="cycle demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/cycle.gif" alt="cycle demo" width="780">
 </p>
 
 </details>
@@ -106,7 +106,7 @@ Click a row to expand.  All demos are auto-rendered from
 <summary><strong>Structure</strong> — promote / demote / move subtrees with <code>&lt;M-h/j/k/l&gt;</code></summary>
 
 <p align="center">
-  <img src="assets/demos/structure.gif" alt="structure demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/structure.gif" alt="structure demo" width="780">
 </p>
 
 </details>
@@ -115,7 +115,7 @@ Click a row to expand.  All demos are auto-rendered from
 <summary><strong>Archive</strong> — Emacs <code>org-archive-location</code> syntax (file + headline + per-buffer / per-subtree overrides)</summary>
 
 <p align="center">
-  <img src="assets/demos/archive.gif" alt="archive demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/archive.gif" alt="archive demo" width="780">
 </p>
 
 Configure via `archive.location = "FILE::HEADLINE"`.  `%s` in `FILE` is the source basename (Emacs convention).  Empty `HEADLINE` part = subtree appended at the archive file's top level (Emacs default).  Buffer-level `#+ARCHIVE:` directive and per-subtree `:ARCHIVE:` property both override.  Inherited tags are written as `:ARCHIVE_ITAGS:` (ancestor tags + `#+FILETAGS:`).  Full reference: `:h organ-config-archive`.
@@ -125,7 +125,7 @@ Configure via `archive.location = "FILE::HEADLINE"`.  `%s` in `FILE` is the sour
 <summary><strong>Tables</strong> — <code>&lt;Tab&gt;</code> cell navigation + <code>:Org table eval_formulas</code></summary>
 
 <p align="center">
-  <img src="assets/demos/table.gif" alt="table demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/table.gif" alt="table demo" width="780">
 </p>
 
 </details>
@@ -134,7 +134,7 @@ Configure via `archive.location = "FILE::HEADLINE"`.  `%s` in `FILE` is the sour
 <summary><strong>Links</strong> — <code>&lt;CR&gt;</code> follow, <code>&lt;C-o&gt;</code> back via vim's jumplist</summary>
 
 <p align="center">
-  <img src="assets/demos/link.gif" alt="link demo" width="780">
+  <img src="https://raw.githubusercontent.com/sakakibara/organ.nvim/demos/link.gif" alt="link demo" width="780">
 </p>
 
 </details>
@@ -863,7 +863,7 @@ make help            # all targets
 
 Demos in [`assets/tapes/`](./assets/tapes/) are
 [VHS](https://github.com/charmbracelet/vhs) `.tape` scripts.  Tapes are
-the source of truth; the committed `assets/demos/*.gif` are CI-only
-artifacts (`.gitignore`'d locally, force-committed by the workflow).
-Edit a tape, push, CI re-renders.  See `make help` for `demos-force` /
+the source of truth; the GIFs are CI-only artifacts, rendered by the
+demos workflow onto the `demos` branch after each change to `main`.
+Edit a tape, merge, CI re-renders.  See `make help` for `demos-force` /
 `demo-deps`.
