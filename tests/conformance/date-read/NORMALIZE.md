@@ -10,8 +10,9 @@ each through Emacs's `org-read-date` (`emacs.el`, now pinned through
 
 No normalize.lua and no corpus: both sides print
 `YYYY-MM-DD HH:MM T|-[ end=HH:MM]`, `T` when the answer gave a time.
-When Emacs moved the year into 1970..2037 it adds ` forced=` and the
-answer read again with `org-read-date-force-compatible-dates` nil.
+When Emacs moved the year into 1970..2037 it appends a space, `forced=`
+and the answer read again with `org-read-date-force-compatible-dates`
+nil.
 
 ## Labels
 
@@ -22,10 +23,11 @@ Each answer is generated with a label:
 | grammar | forms organ accepts: empty and `.`, relative specs (signs, counts, units, weekday names, with a time), ISO, compact, slash and dotted dates, month names with a day, a year or both in either order, bare days and years, ISO weeks, clock times and ranges, a time with a weekday | equal Emacs, except in the classes below |
 | TD-123 | grammar forms Emacs misreads, generated on purpose (uppercase units, dotted dates without the trailing dot or with a two-digit year) | be read (not refused) |
 | TD-128 | dates before 1900 (ISO, slash, dotted, after a month name, a bare year from 111) | be refused |
+| noise | answers outside organ's grammar (`tomorrow`, `1 hour`, `10:00 +1d`) | be refused (TD-91) |
 
 A grammar answer Emacs reads, without its clamp, as a year before 1900 or
-after 9999 must be refused too (TD-128).
-| noise | answers outside organ's grammar (`tomorrow`, `1 hour`, `10:00 +1d`) | be refused (TD-91) |
+after 9999 must be refused too (TD-128); the grammar forms include
+relative years and bare and month-name years that reach both.
 
 ## Classes
 

@@ -77,7 +77,7 @@ end
 local function parse_time_year(n)
   if n <= 49 then
     return 2000 + n
-  elseif n <= 110 then
+  elseif n <= 99 then
     return 1900 + n
   end
   return n

@@ -157,6 +157,10 @@ do
     { "sep 45 10", now, nil, "2045-09-10 09:30 -" },
     { "sep 10 0", now, nil, "2000-09-10 09:30 -" },
     { "sep 32 33", now, nil, "refused" },
+    -- 50..99 are 19xx; from 100 the year is as typed (here before 1900)
+    { "99", now, nil, "1999-05-04 09:30 -" },
+    { "100", now, nil, "refused" },
+    { "sep 10 105", now, nil, "refused" },
   }
   for _, c in ipairs(cases) do
     local got = read(c[1], c[2], c[3])

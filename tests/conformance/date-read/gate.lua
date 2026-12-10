@@ -159,6 +159,17 @@ local function answer(int)
     end
     return maybe_time(pick(int, forms)), "grammar"
   elseif r <= 14 then
+    if int(1, 8) == 1 then
+      -- Years a stamp cannot hold or mktime cannot represent, reached by
+      -- relative years, bare years and month names.
+      return maybe_time(pick(int, {
+        "+" .. int(7975, 9000) .. "y",
+        "-" .. int(130, 400) .. "y",
+        tostring(int(10000, 99999)),
+        pick(int, MONTHS) .. " " .. int(1, 28) .. " " .. int(10000, 20000),
+      })),
+        "grammar"
+    end
     local n = int(1, 3) == 1 and int(32, 2045) or int(1, 31)
     if n >= 111 and n < 1900 then
       return maybe_time(tostring(n)), "TD-128"
@@ -286,8 +297,15 @@ for _, seed in ipairs(SEEDS) do
     elseif k == 2 then
       default = now:sub(1, 10) .. string.format(" %02d:%02d", int(0, 23), int(0, 59))
     end
+    -- Now and then a default before 1900, which mktime cannot represent
+    -- on macOS: every answer read against it is refused (TD-128).
+    local old_default = int(1, 40) == 1
+    if old_default then
+      default = string.format("%04d", int(1850, 1899)) .. default:sub(5)
+    end
     local a, label = answer(int)
     items[#items + 1] = {
+      old_default = old_default,
       seed = seed,
       now = now,
       default = default,
@@ -356,24 +374,31 @@ for i, it in ipairs(items) do
   local forced = unforced ~= nil
   local uy = unforced and tonumber(unforced:match("^%-?%d+"))
   local ok
-  if it.label == "noise" then
+  if it.old_default then
+    ok = r == nil
+    stats.classed = stats.classed + (ok and 1 or 0)
+  elseif it.label == "noise" then
     ok = r == nil
     stats.refused = stats.refused + (r == nil and 1 or 0)
   elseif it.label == "grammar" then
     stats.grammar = stats.grammar + 1
-    ok = got == emacs
-    if not ok then
-      if misread(it.answer) or padded_end(it.answer, emacs, got) then
-        ok = r ~= nil
-      elseif forced and (uy < 1900 or uy > 9999) then
-        -- TD-128: a year mktime cannot represent or a stamp cannot hold.
+    if forced then
+      -- TD-126: organ reads the year as Emacs does with its clamp off,
+      -- never as clamped; TD-128: a year mktime cannot represent or a
+      -- stamp cannot hold is refused.
+      if uy < 1900 or uy > 9999 then
         ok = r == nil
       else
-        -- TD-126: Emacs clamped the year; organ reads it as Emacs does
-        -- with the clamp off.
-        ok = forced and got == unforced
+        ok = got == unforced
       end
-      stats.classed = stats.classed + (ok and 1 or 0)
+    else
+      ok = got == emacs
+    end
+    if not ok and (misread(it.answer) or padded_end(it.answer, unforced or emacs, got)) then
+      ok = r ~= nil
+    end
+    if ok and got ~= emacs then
+      stats.classed = stats.classed + 1
     end
   elseif it.label == "TD-128" then
     ok = r == nil
