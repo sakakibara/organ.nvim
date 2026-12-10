@@ -1,10 +1,6 @@
 name: ci
 
-on:
-  push:
-    branches: ['ci/**']
-  pull_request:
-    branches: [main]
+on: pull_request
 
 permissions: {}
 
@@ -13,19 +9,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Proves the run tests the PR head's own tree: a PR behind its base fails here.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: {fetch-depth: 2}
+      - shell: bash
+        env: {HEAD_SHA: "${{ github.event.pull_request.head.sha }}"}
+        run: |
+          h=$(git rev-parse --verify -q "$HEAD_SHA^{tree}") && [ "$(git rev-parse 'HEAD^{tree}')" = "$h" ] ||
+            { echo "the tested merge differs from the PR head: update the branch"; exit 1; }
+
   test:
+    needs: [gate]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions: {contents: read}
     strategy:
       fail-fast: false
       matrix:
-        nvim-version: [v0.11.0, stable, nightly]
+        nvim-version: [v0.11.0, stable]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: install neovim
-        uses: rhysd/action-setup-vim@v1
+        uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1
         with:
           neovim: true
           version: ${{ matrix.nvim-version }}
@@ -37,7 +48,7 @@ jobs:
             sqlite3 libsqlite3-0 libnotify-bin at libcairo2 librsvg2-bin
 
       - name: setup node (for tree-sitter generate)
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '22'
 
@@ -51,14 +62,15 @@ jobs:
     # cmark-gfm and diffs a large deterministic corpus against it.  Runs once
     # (the parser is pure Lua, independent of the nvim version).
     name: extended-autolink differential (vs cmark-gfm)
+    needs: [gate]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: {contents: read}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: install neovim
-        uses: rhysd/action-setup-vim@v1
+        uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1
         with:
           neovim: true
           version: stable
@@ -92,14 +104,15 @@ jobs:
     # developed against this differential.  Runs once (pure Lua, nvim-version
     # independent).
     name: emphasis/strikethrough differential (vs cmark-gfm)
+    needs: [gate]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: {contents: read}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: install neovim
-        uses: rhysd/action-setup-vim@v1
+        uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1
         with:
           neovim: true
           version: stable
@@ -131,6 +144,7 @@ jobs:
     # the emacs install is heavy and the organ side already ranges across
     # versions in the matrixed `test` job above.
     name: emacs conformance
+    needs: [gate]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: {contents: read}
@@ -139,12 +153,12 @@ jobs:
     env:
       XDG_DATA_HOME: ${{ github.workspace }}/tests/.tmp/xdg-data
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       # Pinned like emacs: the gates' signatures record organ's output
       # byte for byte, so a new Neovim release must not move them.
       - name: install neovim
-        uses: rhysd/action-setup-vim@v1
+        uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1
         with:
           neovim: true
           version: v0.12.6
@@ -166,7 +180,7 @@ jobs:
           version: '31.1'
 
       - name: setup node (for tree-sitter generate)
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '22'
 
@@ -207,14 +221,15 @@ jobs:
 
   smoke-lazy:
     name: smoke (lazy.nvim install + load)
+    needs: [gate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {contents: read}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: install neovim
-        uses: rhysd/action-setup-vim@v1
+        uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1
         with:
           neovim: true
           version: stable
@@ -226,7 +241,7 @@ jobs:
             sqlite3 libsqlite3-0 libnotify-bin
 
       - name: setup node (for tree-sitter generate)
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '22'
 
@@ -287,94 +302,44 @@ jobs:
           echo "PASS: lazy.nvim install + load + open .org succeeded"
 
   lint:
+    needs: [gate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {contents: read}
     steps:
-      - uses: actions/checkout@v5
-      - uses: JohnnyMorganz/stylua-action@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          version: latest
+          version: 2.6.0
           args: --check lua/ plugin/ tests/
       # luaVersion is pinned because v13 defaults to 5.5, and which Lua
       # luacheck runs under is a linting decision, not something to inherit
       # from an action bump.
-      - uses: leafo/gh-actions-lua@v13
+      - uses: leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f # v13.1.0
         with:
           luaVersion: "5.4"
-      - uses: leafo/gh-actions-luarocks@v6
-      - run: luarocks install luacheck
+      - uses: leafo/gh-actions-luarocks@1c4a92caecc8f6850f673cbadfd57b3e555417ce # v6.1.1
+      - run: luarocks install luacheck 1.2.0
       - run: luacheck lua/ plugin/
 
   lint-markdown:
+    needs: [gate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {contents: read}
     steps:
-      - uses: actions/checkout@v5
-      - uses: DavidAnson/markdownlint-cli2-action@v24
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: DavidAnson/markdownlint-cli2-action@21c1be1b93ad9ed58fa840aacc3f279cde2a72ff # v24.2.0
         with:
           globs: |
             **/*.md
             !node_modules
             !tests/deps
 
-  # Demo GIFs in assets/demos/ are CI-only artifacts: the demos
-  # workflow renders them from assets/tapes/*.tape and force-adds
-  # them in a [skip ci] commit.  Local `make demos` is preview-only
-  # — devs must NOT commit rendered files (they'd race CI's render
-  # of the same tape and produce drift between the README image
-  # and the source-of-truth tape).
-  #
-  # This guard rejects any push or PR that adds / modifies
-  # assets/demos/* unless it's the demos workflow's own bot commit.
-  demos-source-of-truth:
-    name: assets/demos is CI-only
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {contents: read}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          # Need history so we can diff against the merge base.
-          fetch-depth: 0
-      - name: verify no human commits touched assets/demos/
-        run: |
-          # On PRs: compare against the PR base.  On a ci/ push: compare
-          # against main, which the landing fast-forwards.
-          if [ -n "${{ github.event.pull_request.base.sha }}" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
-          else
-            base=$(git merge-base origin/main HEAD)
-          fi
-          # `--diff-filter=AM` covers adds + modifications -- the cases
-          # where a human-rendered GIF would drift from the CI render.
-          # Deletions are always allowed (cleanup of stale artifacts is
-          # safe; nothing depends on a stale .log persisting).
-          changed=$(git diff --name-only --diff-filter=AM "$base"...HEAD -- assets/demos/)
-          if [ -z "$changed" ]; then
-            echo "PASS: no human commit added or modified assets/demos/"
-            exit 0
-          fi
-          # Bot commits use the github-actions[bot] author; allow them.
-          for sha in $(git log --diff-filter=AM --format=%H "$base"...HEAD -- assets/demos/); do
-            author=$(git log -1 --format=%ae "$sha")
-            if [ "$author" != "41898282+github-actions[bot]@users.noreply.github.com" ]; then
-              echo "FAIL: $sha added/modified assets/demos/ but author is $author"
-              echo ""
-              echo "Demo GIFs are CI-only artifacts.  Edit the tape in"
-              echo "assets/tapes/ and let the demos workflow regenerate"
-              echo "the GIF on push.  Local \`make demos\` is preview-"
-              echo "only — never commit the rendered files."
-              exit 1
-            fi
-          done
-          echo "PASS: assets/demos/ changes are all from the bot"
-
   ci-ok:
     if: always()
-    needs: [test, autolink-oracle, emphasis-oracle, parity, smoke-lazy, lint, lint-markdown, demos-source-of-truth]
+    needs: [gate, test, autolink-oracle, emphasis-oracle, parity, smoke-lazy, lint, lint-markdown]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {actions: read}

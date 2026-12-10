@@ -168,10 +168,9 @@ conformance-ids:
 # GIF via `vhs`.  Tapes are the source of truth; the rendered GIFs
 # are derived artifacts.
 #
-# CI vs. local split: assets/demos/ is the canonical path that the
-# README references and CI publishes to.  Locally, `make demos`
-# writes to assets/demo-preview/ instead so a contributor's local
-# render can't dirty `git status` for the tracked CI-published file.
+# CI vs. local split: assets/demos/ is the path CI renders to and
+# publishes on the `demos` branch, which the README references.
+# Locally, `make demos` writes to assets/demo-preview/ instead.
 # Sibling-dir naming (no leading dot) so the directory shows up in
 # regular `ls assets/` and `open assets/` -- contributors are
 # supposed to open the previews to verify a tape edit, hiding the

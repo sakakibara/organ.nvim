@@ -14,11 +14,9 @@ tests/deps/
 tests/.tmp/
 
 # Demo GIFs are CI-only artifacts.  Tapes in assets/tapes/ are the
-# source of truth; the demos workflow renders them and force-adds
-# the result.  Local `make demos` writes to assets/demo-preview/
-# instead (NEVER assets/demos/) so a contributor's local render
-# can't dirty `git status` for the tracked CI-published file.  A
-# repo guard fails any human commit that touches assets/demos/.
+# source of truth; the demos workflow renders them and publishes
+# the result on the `demos` branch.  Local `make demos` writes to
+# assets/demo-preview/ instead (NEVER assets/demos/).
 assets/demos/
 assets/demo-preview/
 # *.log (line 2) already covers .gif.log files captured by
