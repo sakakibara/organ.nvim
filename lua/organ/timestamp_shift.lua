@@ -58,16 +58,29 @@ end
 
 local WEEKDAYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
 
+-- Seconds since the epoch of wall time `w` (seconds as if UTC) in the
+-- local zone, read from the zone's own history as mktime would.
+local function zoned(w)
+  local ok, t = pcall(function()
+    local tz = require("organ.elisp.tz")
+    local z = tz.local_zone()
+    local t0 = w - tz.at(z, w)
+    return w - tz.at(z, t0)
+  end)
+  return ok and t or w
+end
+
 -- Local wall time through mktime, as Emacs's encode-time: out-of-range
--- fields carry, and a time in a DST gap moves.  Dates mktime refuses are
--- carried without a zone instead of being misread.
+-- fields carry, and a time in a DST gap moves.  A date mktime refuses
+-- (before 1900 on macOS) is carried without the system clock instead of
+-- being misread.
 local function encode(y, mo, d, h, mi)
   local ok, t = pcall(os.time, { year = y, month = mo, day = d, hour = h, min = mi, sec = 0 })
   if ok and t and t ~= -1 then
-    return os.date("*t", t), t, false
+    return os.date("*t", t), t
   end
   local f, s = civil(y, mo, d, h, mi)
-  return f, s, true
+  return f, zoned(s)
 end
 
 -- End time moved by `minutes`, wrapping within the day.
@@ -191,12 +204,8 @@ local function rewrite(line, p, unit, ck, n, counted, opts)
 end
 
 local function clock_duration(a, b)
-  local _, ta, ca = encode(a.year, a.month, a.day, a.hour, a.min)
-  local _, tb, cb = encode(b.year, b.month, b.day, b.hour, b.min)
-  if ca ~= cb then
-    ta = select(2, civil(a.year, a.month, a.day, a.hour, a.min))
-    tb = select(2, civil(b.year, b.month, b.day, b.hour, b.min))
-  end
+  local _, ta = encode(a.year, a.month, a.day, a.hour, a.min)
+  local _, tb = encode(b.year, b.month, b.day, b.hour, b.min)
   local s = ta - tb
   local neg = s < 0
   s = math.abs(s)
@@ -241,6 +250,33 @@ function M.update_clock(line)
   return line .. " => " .. clock_duration(stamp_time(p2), stamp_time(p1))
 end
 
+-- Column `col` of stamp `p` after `render` writes one space before the
+-- weekday, the time and each cookie: moved by the spaces removed (or
+-- added) before it, so the cursor stays on its part.  A column inside
+-- removed spaces lands on the one space left.
+local function respaced_col(line, p, col)
+  local gaps = {}
+  if p.weekday then
+    gaps[#gaps + 1] = { p.day.e, p.weekday.b - p.day.e }
+  end
+  if p.hour then
+    local prev = p.weekday and p.weekday.e or p.day.e
+    gaps[#gaps + 1] = { prev, p.hour.b - prev }
+  end
+  for _, ck in ipairs(p.cookies) do
+    gaps[#gaps + 1] = { ck.b, #sub(line, ck.b, ck.e):match("^[ \t]*") }
+  end
+  local delta = 0
+  for _, g in ipairs(gaps) do
+    if col >= g[1] + g[2] then
+      delta = delta + 1 - g[2]
+    elseif col >= g[1] then
+      return g[1] + delta
+    end
+  end
+  return col + delta
+end
+
 --- Shift the timestamp containing 0-based column `col` of `line` by `n`
 --- (negative to go back).  `counted` is true when the user typed a
 --- count.  `opts.rounding` is the minute step, `opts.overflow` lets a
@@ -267,6 +303,7 @@ function M.shift(line, col, n, counted, opts)
     }
   end
   local new, c = rewrite(line, p, unit, ck, n, counted, opts)
+  col = respaced_col(line, p, col)
   local cur = col
   if unit == "day" then
     cur = math.min(c.weekday_last, col)

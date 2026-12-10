@@ -13,9 +13,8 @@ local function in_diary_sexp(line_text, col)
     if not e then
       return false
     end
-    -- org-element's diary timestamp: `<%%(SEXP)` and optional text, no `>`.
-    local seg = line_text:sub(s, e)
-    local diary = seg:match("^<%%%%%(.*%)>$") or seg:match("^<%%%%%(.*%)[ \t]+[^>]+>$")
+    -- org-element's diary timestamp: `<%%(SEXP)`, any text, then `>`.
+    local diary = line_text:sub(s, e):match("^<%%%%%(.*%)[^>]*>$")
     if diary and col + 1 >= s and col + 1 <= e then
       return true
     end

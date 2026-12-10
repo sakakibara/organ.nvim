@@ -254,6 +254,26 @@ do
   assert_eq(get_line(b, 1), "Use <%% in shell, due <2026-05-05 Tue>", "stray <%% ignored")
 end
 
+-- A diary sexp with any text after its sexp is still one.
+for _, l in ipairs({ "<%%(diary-float t 4 2)x>", "<%%(diary-float t 4 2) >" }) do
+  local b = mk_buf({ "* TODO foo " .. l })
+  press_at(b, 1, 18, "inc")
+  assert_eq(get_line(b, 1), "* TODO foo " .. l, "diary sexp refused: " .. l)
+end
+
+-- The cursor stays on the part it edits when a shift re-spaces the stamp.
+do
+  local b = mk_buf({ "<2024-01-01 Mon    +1d>" })
+  press_at(b, 1, 20, "inc")
+  assert_eq(get_line(b, 1), "<2024-01-01 Mon +2d>", "re-spaced")
+  assert_eq(vim.api.nvim_win_get_cursor(0)[2], 17, "cursor on the cookie number")
+  press_at(b, 1, 17, "inc")
+  assert_eq(get_line(b, 1), "<2024-01-01 Mon +3d>", "second press edits the cookie")
+  b = mk_buf({ "<2024-01-01 Mon   10:00-11:00>" })
+  press_at(b, 1, 27, "inc")
+  assert_eq(vim.api.nvim_win_get_cursor(0)[2], 25, "cursor on the end minute")
+end
+
 -- Dates before 1900 shift as dates, not as the system's error value.
 do
   local b = mk_buf({ "<1800-01-01 Wed 10:00>" })

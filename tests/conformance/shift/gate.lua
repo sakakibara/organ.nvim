@@ -48,6 +48,37 @@ local function new_rng(seed)
   end
 end
 
+-- English weekday of a proleptic Gregorian date, any year.
+local function weekday(y, m, d)
+  local t = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 }
+  if m < 3 then
+    y = y - 1
+  end
+  local w = (y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400) + t[m] + d) % 7
+  return ({ "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" })[w + 1]
+end
+
+-- Seconds of a wall time: mktime's where it can represent the date,
+-- else (before 1900 on macOS) from the zone's history.
+local function wall_seconds(y, m, d, h, mi, zoneless)
+  local t = not zoneless and os.time({ year = y, month = m, day = d, hour = h, min = mi, sec = 0 })
+  if t and t ~= -1 then
+    return t
+  end
+  if not zoneless then
+    local tz = require("organ.elisp.tz")
+    local z = tz.local_zone()
+    local w = wall_seconds(y, m, d, h, mi, true)
+    return w - tz.at(z, w - tz.at(z, w))
+  end
+  local yy = m <= 2 and y - 1 or y
+  local era = math.floor(yy / 400)
+  local yoe = yy - era * 400
+  local doy = math.floor((153 * (m + (m > 2 and -3 or 9)) + 2) / 5) + d - 1
+  local days = era * 146097 + yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy - 719468
+  return days * 86400 + h * 3600 + mi * 60, true
+end
+
 local function days_in_month(y, m)
   if m == 2 then
     local leap = (y % 4 == 0 and y % 100 ~= 0) or y % 400 == 0
@@ -77,7 +108,9 @@ local function gen_stamp(int, open)
     local dd = DST_DATES[int(1, #DST_DATES)]
     y, m, d = dd[1], dd[2], dd[3]
   else
-    y, m = int(2020, 2030), int(1, 12)
+    -- Now and then a year before 1900, which mktime cannot represent on
+    -- macOS (from 1885: New York kept one offset from then to 1918).
+    y, m = int(1, 25) == 1 and int(1885, 1899) or int(2020, 2030), int(1, 12)
     d = r <= 5 and days_in_month(y, m) - int(0, 3) or int(1, days_in_month(y, m))
   end
   local t = { string.format("%04d-%02d-%02d", y, m, d) }
@@ -86,7 +119,7 @@ local function gen_stamp(int, open)
     canonical = false
   end
   if int(1, 10) <= 8 then
-    local wd = os.date("%a", os.time({ year = y, month = m, day = d, hour = 12 }))
+    local wd = weekday(y, m, d)
     if int(1, 15) == 1 then
       t[#t + 1] = wd -- glued to the date
       canonical = false
@@ -283,6 +316,35 @@ local DATE_UNITS = {
   end_minute = true,
 }
 
+-- Stamp `p` of `line` in the canonical shape: one space between parts,
+-- no skip filter, no other text.
+local function canonical_twin(line, p)
+  local t = { p.open, line:sub(p.o + 2, p.day.e) }
+  if p.weekday then
+    t[#t + 1] = " " .. line:sub(p.weekday.b + 1, p.weekday.e)
+  end
+  if p.hour then
+    t[#t + 1] = " " .. line:sub(p.hour.b + 1, p.minute.e)
+    if p.end_hour then
+      t[#t + 1] = "-" .. line:sub(p.end_hour.b + 1, p.end_minute.e)
+    end
+  end
+  for _, c in ipairs(p.cookies) do
+    local text = line:sub(c.b + 1, c.e):gsub("^[ \t]+", ""):gsub("%[[^%]]*%]$", "")
+    t[#t + 1] = " " .. text
+  end
+  t[#t + 1] = p.close
+  return table.concat(t)
+end
+
+local function strip_filters(cookies)
+  local out = {}
+  for i, c in ipairs(cookies) do
+    out[i] = c:gsub("%[[^%]]*%]$", "")
+  end
+  return out
+end
+
 -- organ's invariants on a stamp outside the canonical shape (TD-121): a
 -- bracket toggle changes the two brackets only.  Any other shift keeps
 -- the text outside the stamps (a CLOCK line's sum recomputed), and the
@@ -290,8 +352,10 @@ local DATE_UNITS = {
 -- time unit changes only the shifted stamp's date and times (keeping
 -- which it has), a cookie unit only that cookie's number or unit.  The
 -- shifted stamp, and both stamps of a CLOCK line, carry the weekday of
--- their date.
-local function invariants(line, col, r)
+-- their date.  The cursor stays in the part it edits, and the shifted
+-- stamp's parts equal those of its canonical twin shifted the same way,
+-- so spacing and other text never change what a shift does.
+local function invariants(line, col, r, n, counted, overflow)
   if not r then
     return "no result"
   end
@@ -318,8 +382,12 @@ local function invariants(line, col, r)
   end
   local unit, ck = at.unit(shifted_p, col)
   local prev_b, prev_a = 0, 0
+  local sk
   for k, p in ipairs(before) do
     local q = after[k]
+    if p.o <= col and col <= p.c then
+      sk = k
+    end
     if line:sub(prev_b + 1, p.o) ~= r.line:sub(prev_a + 1, q.o) then
       return "text between stamps changed"
     end
@@ -354,7 +422,7 @@ local function invariants(line, col, r)
       end
     end
     if clock or shifted then
-      local wd = os.date("%a", os.time({ year = q.y, month = q.m, day = q.d, hour = 12 }))
+      local wd = weekday(q.y, q.m, q.d)
       if not q.weekday or r.line:sub(q.weekday.b + 1, q.weekday.e) ~= wd then
         return "weekday does not match the date"
       end
@@ -363,11 +431,102 @@ local function invariants(line, col, r)
   local rest_b, rest_a = line:sub(prev_b + 1), r.line:sub(prev_a + 1)
   if clock and #before == 2 then
     local kept = rest_b:match("^[ \t]*=>") and "" or rest_b
-    if not rest_a:match("^" .. vim.pesc(kept) .. " => %-?[ %d]%d*:%d%d$") then
-      return "CLOCK sum not recomputed after the kept text"
+    local q1, q2 = after[1], after[2]
+    local t1 = wall_seconds(q1.y, q1.m, q1.d, q1.h or 0, q1.mi or 0)
+    local t2 = wall_seconds(q2.y, q2.m, q2.d, q2.h or 0, q2.mi or 0)
+    -- Whole minutes of the magnitude, as Emacs (an LMT offset has seconds).
+    local am = math.floor(math.abs(t2 - t1) / 60)
+    local sum = string.format(t2 < t1 and "-%d:%02d" or "%2d:%02d", math.floor(am / 60), am % 60)
+    if rest_a ~= kept .. " => " .. sum then
+      return "CLOCK sum is not the stamps' duration after the kept text"
     end
   elseif rest_b ~= rest_a then
     return "text after the stamps changed"
+  end
+  if unit ~= "none" then
+    local p = before[sk]
+    local twin = canonical_twin(line, p)
+    -- The twin's column for `col`: the spaces removed before it taken off.
+    local tcol = col
+    local function gap(b, len)
+      if col >= b + len then
+        tcol = tcol + 1 - len
+      elseif col >= b then
+        tcol = tcol - (col - b)
+      end
+    end
+    if p.weekday then
+      gap(p.day.e, p.weekday.b - p.day.e)
+    end
+    if p.hour then
+      local prev = p.weekday and p.weekday.e or p.day.e
+      gap(prev, p.hour.b - prev)
+    end
+    for _, c in ipairs(p.cookies) do
+      gap(c.b, #line:sub(c.b + 1, c.e):match("^[ \t]*"))
+    end
+    tcol = tcol - p.o
+    local function unit_at(text, c)
+      local tp = at.find(text, c)
+      if not tp then
+        return nil
+      end
+      for i, k in ipairs(tp.cookies) do
+        k.index = i
+      end
+      local u, k = at.unit(tp, c)
+      return u, k and k.index
+    end
+    local u, i = unit_at(twin, tcol)
+    -- The cursor is compared only where the twin holds the same column
+    -- and no stamp before this one can change length around it.
+    local exact = u == unit and i == (ck and ck.index) and sk == 1
+    if u ~= unit or i ~= (ck and ck.index) then
+      -- Text the twin drops held the cursor: the nearest column that
+      -- edits the same part.
+      local want = tcol
+      tcol = nil
+      for c = 0, #twin - 1 do
+        u, i = unit_at(twin, c)
+        if
+          u == unit
+          and i == (ck and ck.index)
+          and (not tcol or math.abs(c - want) < math.abs(tcol - want))
+        then
+          tcol = c
+        end
+      end
+    end
+    if not tcol then
+      return "no column of the canonical twin " .. twin .. " edits " .. unit
+    end
+    -- The twin in the line's place, so a CLOCK line's other stamp is
+    -- rewritten around it as around the stamp.
+    local twin_line = line:sub(1, p.o) .. twin .. line:sub(p.c + 2)
+    tcol = tcol + p.o
+    local rt = shift.shift(twin_line, tcol, n, counted, { rounding = 5, overflow = overflow })
+    local a = parts_of(r.line, after[sk])
+    local b = parts_of(rt.line, stamps_of(rt.line)[sk])
+    if
+      not vim.deep_equal(
+        { a.date, a.time, a["end"], strip_filters(a.cookies) },
+        { b.date, b.time, b["end"], b.cookies }
+      )
+    then
+      return "shifts differently from its canonical twin " .. twin .. " -> " .. rt.line
+    end
+    -- The cursor lands on the part the twin's cursor lands on.
+    local ru, ri = unit_at(r.line, r.col)
+    local tu, ti = unit_at(rt.line, rt.col)
+    if exact and (ru ~= tu or ri ~= ti) then
+      return string.format(
+        "cursor on %s%s, its canonical twin's on %s%s",
+        tostring(ru),
+        ri and (" " .. ri) or "",
+        tostring(tu),
+        ti and (" " .. ti) or ""
+      )
+    end
   end
   return nil
 end
@@ -520,7 +679,7 @@ for _, zone in ipairs(ZONES) do
           end
         end
       else
-        local why = invariants(it.line, it.col, r)
+        local why = invariants(it.line, it.col, r, it.n, it.counted, overflow)
         if why then
           report(
             "%s seed %d: %q col %d n %d: %s -> %s",

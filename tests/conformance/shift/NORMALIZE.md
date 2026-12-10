@@ -45,8 +45,20 @@ result re-parses to the same parts except the shifted one: a date or time
 unit changes only the shifted stamp's date and times, keeping which of
 them it has; a cookie unit changes only that cookie's number or unit.
 The shifted stamp, and both stamps of a CLOCK line, carry the weekday of
-their date. A shift writes one space before the weekday, the time and
-each cookie, whatever spacing the stamp had.
+their date; a two-stamp CLOCK line's new sum is the stamps' duration. A
+shift writes one space before the weekday, the time and each cookie,
+whatever spacing the stamp had.
+
+Each such shift is also compared with its canonical twin: the stamp with
+one space between parts and without skip filters or other text, put in
+the line's place and shifted at the matching column. The shifted parts
+must be equal, and, where the twin holds the cursor's column and no
+stamp before it on the line can change length, the cursor must land on
+the same part as the twin's.
+
+Some generated years fall in 1885..1899, which mktime cannot represent on
+macOS; organ carries them without the system clock and takes their
+offset from the zone's history, as Emacs does.
 
 ## Skipped items
 
