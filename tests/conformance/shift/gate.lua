@@ -149,7 +149,12 @@ local function gen_stamp(int, open)
       ck = ck .. "[wd]"
       canonical = false
     end
-    t[#t + 1] = " " .. ck
+    if int(1, 15) == 1 then
+      t[#t + 1] = "  " .. ck
+      canonical = false
+    else
+      t[#t + 1] = " " .. ck
+    end
   end
   if int(1, 12) == 1 then
     t[#t + 1] = " foo"
@@ -478,9 +483,8 @@ local function invariants(line, col, r, n, counted, overflow)
       return u, k and k.index
     end
     local u, i = unit_at(twin, tcol)
-    -- The cursor is compared only where the twin holds the same column
-    -- and no stamp before this one can change length around it.
-    local exact = u == unit and i == (ck and ck.index) and sk == 1
+    -- The cursor is compared only where the twin holds the same column.
+    local exact = u == unit and i == (ck and ck.index)
     if u ~= unit or i ~= (ck and ck.index) then
       -- Text the twin drops held the cursor: the nearest column that
       -- edits the same part.

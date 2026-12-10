@@ -59,7 +59,9 @@ end
 local WEEKDAYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
 
 -- Seconds since the epoch of wall time `w` (seconds as if UTC) in the
--- local zone, read from the zone's own history as mktime would.
+-- local zone, read from the zone's own history as mktime would; for a
+-- zone that history cannot read (a POSIX rule, TZDIR), at the offset
+-- mktime gives 1900-01-01.
 local function zoned(w)
   local ok, t = pcall(function()
     local tz = require("organ.elisp.tz")
@@ -67,7 +69,11 @@ local function zoned(w)
     local t0 = w - tz.at(z, w)
     return w - tz.at(z, t0)
   end)
-  return ok and t or w
+  if ok and t then
+    return t
+  end
+  local w1900 = select(2, civil(1900, 1, 1, 0, 0))
+  return w - (w1900 - os.time({ year = 1900, month = 1, day = 1, hour = 0, min = 0, sec = 0 }))
 end
 
 -- Local wall time through mktime, as Emacs's encode-time: out-of-range
@@ -303,6 +309,16 @@ function M.shift(line, col, n, counted, opts)
     }
   end
   local new, c = rewrite(line, p, unit, ck, n, counted, opts)
+  local back = at.find(new, p.o)
+  if not back or back.o ~= p.o then
+    -- A year past 9999 or before 0 makes a stamp nothing reads back.
+    return {
+      line = line,
+      col = col,
+      message = "Cannot shift a timestamp outside years 0000..9999",
+      warn = true,
+    }
+  end
   col = respaced_col(line, p, col)
   local cur = col
   if unit == "day" then
@@ -314,7 +330,17 @@ function M.shift(line, col, n, counted, opts)
   elseif unit ~= "year" and unit ~= "month" then
     cur = math.min(c.close, col)
   end
-  return { line = M.update_clock(new) or new, col = cur }
+  local clocked = M.update_clock(new)
+  if clocked then
+    -- The CLOCK line's earlier stamp is re-spaced too: move the cursor by
+    -- the spaces that removes (none on a canonical stamp, where Emacs
+    -- keeps the column).
+    local first = at.find(new, (new:find("[<%[]")) - 1)
+    if first and first.o < p.o then
+      cur = cur + respaced_col(new, first, first.c + 1) - (first.c + 1)
+    end
+  end
+  return { line = clocked or new, col = cur }
 end
 
 return M

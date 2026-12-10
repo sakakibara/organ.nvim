@@ -9,12 +9,13 @@ local function in_diary_sexp(line_text, col)
     if not s then
       return false
     end
-    local e = line_text:find(">", s + 4, true)
+    -- org-element's diary timestamp: `<%%(SEXP)` with a non-empty SEXP and
+    -- any text, ending at the first `>` (or `]`, where its value stops).
+    local e = line_text:find("[%]>]", s + 4)
     if not e then
       return false
     end
-    -- org-element's diary timestamp: `<%%(SEXP)`, any text, then `>`.
-    local diary = line_text:sub(s, e):match("^<%%%%%(.*%)[^>]*>$")
+    local diary = line_text:sub(s, e):match("^<%%%%%([^>%]]+%)[^>%]]*[%]>]$")
     if diary and col + 1 >= s and col + 1 <= e then
       return true
     end
@@ -48,7 +49,7 @@ local function _adjust_date(bufnr, lnum, line_text, col, direction, count)
   end
   vim.api.nvim_win_set_cursor(0, { lnum, r.col })
   if r.message then
-    require("organ.notify").info(r.message)
+    require("organ.notify")[r.warn and "warn" or "info"](r.message)
   end
   return true
 end

@@ -274,6 +274,30 @@ do
   assert_eq(vim.api.nvim_win_get_cursor(0)[2], 25, "cursor on the end minute")
 end
 
+-- On a CLOCK line the earlier stamp is re-spaced too; the cursor stays.
+do
+  local b = mk_buf({ "CLOCK: [2026-12-10 Thu  10:00]--[2026-12-10 Thu 11:00] =>  1:00" })
+  press_at(b, 1, 52, "inc")
+  local col = vim.api.nvim_win_get_cursor(0)[2]
+  assert_eq(col, 51, "cursor on the second stamp's minute")
+  press_at(b, 1, col, "inc")
+  assert_eq(
+    get_line(b, 1),
+    "CLOCK: [2026-12-10 Thu 10:00]--[2026-12-10 Thu 11:10] =>  1:10",
+    "second press edits the minute"
+  )
+end
+
+-- A `<%%(` that is no diary sexp as Org reads one leaves the stamp in it.
+for _, c in ipairs({
+  { "x <%%(foo)] [2026-12-10 Thu]>", "x <%%(foo)] [2026-12-11 Fri]>" },
+  { "x <%%() [2026-12-10 Thu]>", "x <%%() [2026-12-11 Fri]>" },
+}) do
+  local b = mk_buf({ c[1] })
+  press_at(b, 1, c[1]:find("10 Thu", 1, true), "inc")
+  assert_eq(get_line(b, 1), c[2], "not a diary sexp: " .. c[1])
+end
+
 -- Dates before 1900 shift as dates, not as the system's error value.
 do
   local b = mk_buf({ "<1800-01-01 Wed 10:00>" })
@@ -290,6 +314,28 @@ do
     "CLOCK: [1899-12-31 Sun 23:05]--[1900-01-01 Mon 01:00] =>  1:55",
     "CLOCK across 1900"
   )
+end
+
+-- Under a zone whose history organ cannot read (a POSIX rule), a CLOCK
+-- sum across 1900 still uses one offset for both stamps.
+do
+  local tz = vim.env.TZ
+  vim.env.TZ = "XST3XDT,M3.2.0,M11.1.0"
+  local got = require("organ.timestamp_shift").update_clock(
+    "CLOCK: [1899-12-31 Sun 23:00]--[1900-01-01 Mon 01:00]"
+  )
+  vim.env.TZ = tz
+  assert_eq(got, "CLOCK: [1899-12-31 Sun 23:00]--[1900-01-01 Mon 01:00] =>  2:00", "POSIX zone")
+end
+
+-- A shift past year 9999 is refused rather than writing a stamp nothing
+-- reads back.
+do
+  local b = mk_buf({ "<9999-12-31 Fri>" })
+  press_at(b, 1, 2, "inc")
+  assert_eq(get_line(b, 1), "<9999-12-31 Fri>", "year 10000 refused")
+  press_at(b, 1, 9, "inc")
+  assert_eq(get_line(b, 1), "<9999-12-31 Fri>", "day into 10000 refused")
 end
 
 -- Each cookie is written with one space before it.
