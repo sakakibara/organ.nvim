@@ -1,6 +1,10 @@
--- Unit tests for link.dispatch_edit_file — anchor classification, DB lookup,
--- scan fallback, cursor positioning, and not-found notify.
+-- Unit tests for link.dispatch_edit_file: a `::search' option is searched
+-- in the visited buffer as org-link-search does (indexed or not), a line
+-- option jumps, and no match is reported.
 -- Run via: nvim --headless -l tests/link_dispatch_anchor_test.lua
+
+-- The prompt and notifications are stubbed around each follow.
+-- luacheck: ignore 122
 
 local root = vim.fn.getcwd()
 dofile(root .. "/tests/_bootstrap.lua")
@@ -42,6 +46,10 @@ require("organ").setup({
 })
 require("organ").scan_blocking(org_dir, 5000)
 
+-- Visited .org files are Org buffers, as in a session with the plugin.
+vim.filetype.add({ extension = { org = "org" } })
+vim.cmd("filetype on")
+
 local link = require("organ.link")
 assert(
   type(link.dispatch_edit_file) == "function",
@@ -52,7 +60,7 @@ local function load_indexed_buffer()
   vim.cmd("edit " .. vim.fn.fnameescape(indexed))
 end
 
--- 1. Headline anchor via DB → cursor at headline line.
+-- 1. Headline option -> cursor at the headline.
 do
   link.dispatch_edit_file({
     kind = "edit_file",
@@ -67,7 +75,7 @@ do
   )
 end
 
--- 2. Custom-id anchor via DB → cursor at the headline that owns the property.
+-- 2. Custom-id option -> cursor at the headline that owns the property.
 do
   link.dispatch_edit_file({
     kind = "edit_file",
@@ -93,22 +101,45 @@ do
   assert(line == 5, "expected line 5; got " .. line)
 end
 
--- 4. Free-text anchor → linear scan, lands on first matching line.
+-- 4. Words matching no target, name or heading in an Org file: Emacs's
+-- query-to-create.  Declined, nothing changes and the miss is reported;
+-- with links.search_must_match_exact_headline = false, a plain-text
+-- search lands on the match's column.
 do
-  link.dispatch_edit_file({
-    kind = "edit_file",
-    path = indexed,
-    anchor = "UNIQUE_TEXT_TOKEN",
-  })
-  local line = vim.api.nvim_win_get_cursor(0)[1]
-  local text = vim.api.nvim_buf_get_lines(0, line - 1, line, false)[1]
+  load_indexed_buffer()
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  local tick = vim.api.nvim_buf_get_changedtick(0)
+  local asked, notified
+  local original_confirm, original_notify = vim.fn.confirm, vim.notify
+  vim.fn.confirm = function(msg)
+    asked = msg
+    return 2
+  end
+  vim.notify = function(msg, lvl)
+    notified = { msg = msg, lvl = lvl }
+  end
+  link.dispatch_edit_file({ kind = "edit_file", path = indexed, anchor = "UNIQUE_TEXT_TOKEN" })
+  vim.fn.confirm, vim.notify = original_confirm, original_notify
+  assert(asked == "No match - create this as a new heading?", "prompt: " .. tostring(asked))
   assert(
-    text:find("UNIQUE_TEXT_TOKEN", 1, true),
-    "expected line containing UNIQUE_TEXT_TOKEN; got line " .. line .. " = " .. tostring(text)
+    notified and notified.msg:find("No match for fuzzy expression: UNIQUE_TEXT_TOKEN", 1, true),
+    "expected the no-match error; got " .. tostring(notified and notified.msg)
+  )
+  assert(vim.api.nvim_buf_get_changedtick(0) == tick, "declining must leave the buffer as it was")
+  assert(vim.api.nvim_win_get_cursor(0)[1] == 1, "declining must leave the cursor")
+
+  require("organ.buf_config").set(0, "links.search_must_match_exact_headline", false)
+  link.dispatch_edit_file({ kind = "edit_file", path = indexed, anchor = "UNIQUE_TEXT_TOKEN" })
+  require("organ.buf_config").set(0, "links.search_must_match_exact_headline", nil)
+  local cur = vim.api.nvim_win_get_cursor(0)
+  local text = vim.api.nvim_buf_get_lines(0, cur[1] - 1, cur[1], false)[1]
+  assert(
+    text:sub(cur[2] + 1, cur[2] + #"UNIQUE_TEXT_TOKEN") == "UNIQUE_TEXT_TOKEN",
+    "expected the cursor on UNIQUE_TEXT_TOKEN; got " .. vim.inspect(cur) .. " " .. tostring(text)
   )
 end
 
--- 5. Anchor not found → file open, notify-WARN issued, no crash.
+-- 5. A heading option matching nothing -> file open, Emacs's error.
 do
   load_indexed_buffer()
   vim.api.nvim_win_set_cursor(0, { 1, 0 })
@@ -127,17 +158,17 @@ do
 
   vim.notify = original_notify
   assert(
-    notified and notified.msg:find("anchor not found"),
-    "expected notify with 'anchor not found'; got " .. tostring(notified and notified.msg)
+    notified and notified.msg:find("No match for fuzzy expression: *NoSuchHeading", 1, true),
+    "expected the no-match error; got " .. tostring(notified and notified.msg)
   )
-  assert(notified.lvl == vim.log.levels.WARN, "expected WARN level")
+  assert(notified.lvl == vim.log.levels.ERROR, "expected ERROR level")
   assert(
     vim.api.nvim_buf_get_name(0) == indexed,
     "expected file still open; got " .. vim.api.nvim_buf_get_name(0)
   )
 end
 
--- 6. Unindexed file with *Heading anchor → DB miss → scan fallback hits.
+-- 6. An unindexed file is searched the same way.
 do
   local orphan_dir = tmp .. "/orphan"
   vim.fn.mkdir(orphan_dir, "p")
@@ -154,10 +185,7 @@ do
   })
   local line = vim.api.nvim_win_get_cursor(0)[1]
   local text = vim.api.nvim_buf_get_lines(0, line - 1, line, false)[1]
-  assert(
-    text == "* Loose Heading",
-    "expected cursor on '* Loose Heading' via scan fallback; got line " .. line
-  )
+  assert(text == "* Loose Heading", "expected cursor on '* Loose Heading'; got line " .. line)
 end
 
 -- 7. Anchor with no anchor field → file open, no cursor change crash.
@@ -179,7 +207,7 @@ do
   assert(ok, "should not raise on out-of-range line anchor")
 end
 
--- 9. Scan fallback ignores TODO keyword, priority, statistics cookie,
+-- 9. A heading option ignores TODO keyword, priority, statistics cookie,
 -- COMMENT and tags, and compares words case-insensitively
 -- (Emacs `org-link-search` matches against `(org-get-heading t t t t)`).
 do
@@ -206,7 +234,7 @@ do
   local got = line_after("*Deep dive")
   assert(
     got == "* INBOX [#A] Deep dive [1/2] :work:",
-    "expected decorated headline via scan fallback; got " .. tostring(got)
+    "expected the decorated headline; got " .. tostring(got)
   )
   got = line_after("*deep DIVE")
   assert(

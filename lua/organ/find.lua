@@ -642,25 +642,16 @@ local function follow_link(item)
     raw = item.target
   end
   local source = item.source and item.source.file_path or nil
-  local action_record = require("organ.link").open(raw, source)
-  if action_record.kind == "edit_file" then
-    require("organ.link").dispatch_edit_file(action_record)
-  elseif action_record.kind == "jump_headline" then
-    require("organ.buf").visit(action_record.file_path)
-    vim.api.nvim_win_set_cursor(0, { action_record.line, 0 })
-  elseif action_record.kind == "url" then
-    if vim.ui.open then
-      vim.ui.open(action_record.url)
-    else
-      require("organ.notify").info("organ: url " .. action_record.url)
-    end
-  elseif action_record.kind == "headline_search" then
-    require("organ.notify").warn("organ: headline search not wired: " .. action_record.title_match)
-  elseif action_record.kind == "property_value" then
-    require("organ.link").dispatch_property_value(action_record)
-  elseif action_record.kind == "error" then
-    require("organ.notify").error(action_record.reason)
+  local link = require("organ.link")
+  local action_record = link.open(raw, source)
+  pcall(function()
+    require("organ.mark_ring").push()
+  end)
+  -- An internal link searches the buffer it is written in.
+  if action_record.kind == "search" and source then
+    require("organ.buf").visit(source)
   end
+  link.dispatch(action_record)
 end
 
 local function jump_to_source(item)

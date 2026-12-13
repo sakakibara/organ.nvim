@@ -749,6 +749,7 @@ end
 
 --- A snapshot of `text'.  `opts.org' (the buffer is in Org mode) and
 --- `opts.todo_keywords' (every TODO keyword, in order) are the caller's.
+--- The grammar facts are read when a search first needs them.
 function M.doc(text, opts)
   opts = opts or {}
   local T = decode(text)
@@ -790,7 +791,6 @@ function M.doc(text, opts)
     end
     return (starts[row + 1] or #T) + (map[bcol] or 0)
   end
-  facts(doc)
   return doc
 end
 
@@ -826,11 +826,21 @@ local function nrows(doc)
   return #doc.starts
 end
 
+-- The grammar facts are parsed on first use: a `*H' or `#id' search, or
+-- one in a non-Org buffer past steps 2 to 5, never needs them.
+local function ensure_facts(doc)
+  if not doc.rows_el then
+    facts(doc)
+  end
+end
+
 local function element_at(doc, row)
+  ensure_facts(doc)
   return doc.rows_el[row] or {}
 end
 
 local function in_target(doc, pos)
+  ensure_facts(doc)
   for _, t in ipairs(doc.targets) do
     if t.s > pos then
       break

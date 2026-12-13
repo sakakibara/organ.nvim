@@ -97,25 +97,12 @@ fn-sort.org	BL-212	TRANSITIONAL	1	 * Intro\n-Alpha[fn:7] beta[fn:named] gamma[fn
 fn-sort.org	BL-212	TRANSITIONAL	1	 Second para of three.\n-[fn:20] Twenty.\n+* Notes\n+More text[fn:3].\n+
 fn-sort.org	BL-212	TRANSITIONAL	1	 [fn:20] Twenty.\n-[fn:99] Unreferenced.
 fn-sort.org	BL-212	TRANSITIONAL	1	 [fn:named] Named def.\n-\n-[fn:3] Three def.\n+[fn:2] Three def.\n+[fn:3] Twenty.\n+[fn:4] Unreferenced.
-follow-coderef-format.org	BL-104	TRANSITIONAL	1	^\n-=== point case.org 3:11\n-=== line (setq y 2) <<ly>>\n+=== point case.org 5:12\n+=== line In line [[(ly)]] we set y.
-follow-coderef.org	BL-104	TRANSITIONAL	1	^\n-=== point case.org 3:11\n-=== line (setq y 2) (ref:sy)\n+=== point case.org 5:12\n+=== line In line [[(sy)]] we set y.
-follow-custom-id.org	BL-103	TRANSITIONAL	1	^\n-=== point case.org 3:0\n-=== line * Target\n+=== point case.org 1:10\n+=== line Go [[#my-id]]
-follow-dot-slash-search.org	BL-105	TRANSITIONAL	1	^\n-=== point other.org 3:0\n-=== line * First\n+=== point other.org::*First 1:0\n+=== line 
-follow-escaped-brackets.org	BL-109	TRANSITIONAL	1	^\n-=== point w.org 2:0\n-=== line * Weird [x] name\n+=== point w.org 1:0\n+=== line * Intro
-follow-file-custom-id.org	BL-107	TRANSITIONAL	1	^\n-=== point other.org 4:0\n-=== line * TODO Second Heading [1/2] :x:\n+=== point other.org 6:0\n+=== line :CUSTOM_ID: sec2
+follow-escaped-brackets.org	BL-109	TRANSITIONAL	1	^\n-=== point w.org 2:0\n-=== line * Weird [x] name\n+=== point w.org 5:0\n+=== line * Weird
 follow-file-emacs.org	BL-110	TRANSITIONAL	1	^\n-=== point other.org 3:0\n-=== line * First\n+=== point case.org 1:6\n+=== line See [[file+emacs:other.org::*First]]
 follow-file-regexp-alt.org	BL-108	TRANSITIONAL	1	^\n-=== point w.org 1:2\n+=== point w.org 1:0
 follow-file-regexp.org	BL-108	TRANSITIONAL	1	^\n-=== point w.org 1:2\n-=== line * Intro\n+=== point w.org 4:0\n+=== line beta needle
-follow-file-words-missing.org	BL-106	TRANSITIONAL	1	^\n-=== point other.org 14:0\n-=== line * nosuch\n+=== point other.org 1:0\n+=== line #+TITLE: Other
-follow-file-words.org	BL-106	TRANSITIONAL	1	^\n-=== point other.org 14:0\n-=== line * needle\n+=== point other.org 2:0\n+=== line Intro line with needle word.
-follow-fuzzy-heading.org	BL-102	TRANSITIONAL	1	^\n-=== point case.org 3:0\n-=== line * Target Heading\n+=== point case.org 1:13\n+=== line Go [[Target Heading]]
-follow-fuzzy-name.org	BL-102	TRANSITIONAL	1	^\n-=== point case.org 3:0\n-=== line #+NAME: foo\n+=== point case.org 1:7\n+=== line Go [[foo]]
-follow-fuzzy-nomatch.org	BL-102	TRANSITIONAL	1	^\n-=== point case.org 3:0\n-=== line * nonexistent\n+=== point case.org 1:11\n+=== line Go [[nonexistent]]
-follow-fuzzy-target.org	BL-102	TRANSITIONAL	1	^\n-=== point case.org 3:5\n-=== line Text <<foo>> here.\n+=== point case.org 1:7\n+=== line Go [[foo]]
 follow-id-unindexed.org	BL-112	TRANSITIONAL	1	^\n-=== point case.org 3:0\n-=== line * Target\n+=== point case.org 1:13\n+=== line Go [[id:abc-123]]
 follow-on-headline.org	BL-119	TRANSITIONAL	1	 === line * Heading\n-=== open https://only.example
-follow-star-heading.org	BL-101	TRANSITIONAL	1	^\n-=== point case.org 3:0\n-=== line * TODO [#A] Target Heading :tag:\n+=== point case.org 1:14\n+=== line Go [[*Target Heading]]
-follow-text-file-words.org	BL-106	TRANSITIONAL	1	^\n-=== point t.txt 2:7\n+=== point t.txt 2:0
 hlines-yes.org	BL-45	TRANSITIONAL	1	 #+RESULTS:\n-| a | 1 |\n-| b | 2 |\n+: ['t', 'b']
 inline-call-src.org	BL-42	TRANSITIONAL	1	 : 4\n-Value call_dbl(n=4) {{{results(=8=)}}} and src_sh{echo 7} {{{results(=7=)}}} and src_sh[:results raw]{echo *b*} *b*\n-.\n+Value call_dbl(n=4) and src_sh{echo 7} and src_sh[:results raw]{echo *b*}.
 insert-on-link.org	BL-128	TRANSITIONAL	1	 === buffer\n-X [[https://b.example][new desc]] Y\n+X [[https://a.example][o[[https://b.example][new desc]]ld]] Y
