@@ -1,9 +1,10 @@
--- Character data (D9) as organ's lookups: case mappings and display
--- widths in an org-mode buffer, decoded from data/case.lua and
--- data/width.lua.
+-- Character data (D9) as organ's lookups: case mappings, display widths
+-- and the `[[:alnum:]]' class in an org-mode buffer, decoded from
+-- data/case.lua, data/width.lua and data/alnum.lua.
 
 local CASE = require("organ.elisp.data.case")
 local WIDTH = require("organ.elisp.data.width")
+local ALNUM = require("organ.elisp.data.alnum")
 
 local M = {}
 
@@ -83,6 +84,11 @@ end
 --- Whether a CJK locale's width table gives `c' another width.
 function M.cjk(c)
   return range_value(WIDTH.cjk, c) == 1
+end
+
+--- Whether `[[:alnum:]]' matches `c'.
+function M.alnum(c)
+  return range_value(ALNUM.alnum, c) == 1
 end
 
 --- The width of `c' every user's Emacs gives it, or nil: control

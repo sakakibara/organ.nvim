@@ -36,3 +36,5 @@ IS-16	tests/buf_set_lines_minimal_test.lua	pass
 IS-17	tests/structure_promote_demote_fold_test.lua	pass
 IS-18	tests/fold_marks_test.lua	pass
 TD-124	tests/calendar_typed_entry_test.lua	pass
+BL-137	unit	todo
+HX-82	unit	todo
