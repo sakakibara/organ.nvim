@@ -34,11 +34,13 @@
 ;;; - width.lua: `char-width' in an org-mode buffer, the characters
 ;;;   `composition-function-table' holds a rule for, and those a CJK
 ;;;   locale's width table gives another width.
+;;; - alnum.lua: the characters `[[:alnum:]]' matches in an org-mode
+;;;   buffer.
 ;;;
 ;;; `elisp-data-dump-truth' writes the same syntax tables one code point
 ;;; per line ("TABLE CODE MATCH", MATCH -1 for none), and
-;;; `elisp-data-dump-chars' the case and width data one character per
-;;; line, for the gate's check of organ's lookup functions.
+;;; `elisp-data-dump-chars' the case, width and alnum data one character
+;;; per line, for the gate's check of organ's lookup functions.
 
 (require 'org)
 
@@ -527,19 +529,38 @@ or narrow."
      "  cjk = {\n" (elisp-data--ranges (nth 2 w)) "  },\n"
      "}\n")))
 
+(defun elisp-data--alnum ()
+  "Vector of whether `[[:alnum:]]' matches each code point in an
+org-mode buffer."
+  (with-temp-buffer
+    (org-mode)
+    (let ((v (make-vector (1+ elisp-data-max-char) nil)))
+      (dotimes (c (length v))
+        (aset v c (and (string-match-p "[[:alnum:]]" (string c)) t)))
+      v)))
+
+(defun elisp-data--alnum-file ()
+  (concat
+   (elisp-data--header
+    "-- `[[:alnum:]]' in an org-mode buffer, a flat array of ranges: [2k-1]\n-- is the range's first code point and [2k] 1 where the class matches,\n-- the last range running to U+10FFFF.\n")
+   "return {\n"
+   "  alnum = {\n" (elisp-data--ranges (elisp-data--alnum)) "  },\n"
+   "}\n"))
+
 (defun elisp-data--codes (s)
   (mapconcat (lambda (c) (format "%X" c)) s ","))
 
 (defun elisp-data-dump-chars (file)
   "Write each code point's case and width data to FILE, one line each:
-\"CODE UP DOWN TITLE CANON WIDTH COMPOSITION CJK SUP SDOWN STITLE\", the
-string results as comma-separated hex code points, or \"=\" when the
-one-character string maps as the character does.  Characters beyond
+\"CODE UP DOWN TITLE CANON WIDTH COMPOSITION CJK SUP SDOWN STITLE ALNUM\",
+the string results as comma-separated hex code points, or \"=\" when
+the one-character string maps as the character does.  Characters beyond
 Unicode follow as \"CODE UP DOWN TITLE\" lines for those some mapping
 changes, then \"end CODE\" naming the last character."
   (with-temp-buffer
     (let ((maps (with-temp-buffer (org-mode) (elisp-data--case-maps)))
           (w (elisp-data--widths))
+          (alnum (elisp-data--alnum))
           (canon (with-temp-buffer
                    (org-mode)
                    (let ((v (make-vector (1+ elisp-data-max-char) nil)))
@@ -557,7 +578,7 @@ changes, then \"end CODE\" naming the last character."
             (dolist (m maps)
               (let ((s (cdr (aref m c))))
                 (insert " " (if s (elisp-data--codes s) "="))))
-            (insert "\n"))
+            (insert (if (aref alnum c) " 1\n" " 0\n")))
            ((not (and (eql up c) (eql down c) (eql title c)))
             (insert (format "%d %d %d %d\n" c up down title))))))
       (insert (format "end %d\n" elisp-data-max-raw-char)))
@@ -578,7 +599,8 @@ changes, then \"end CODE\" naming the last character."
   (elisp-data--write (expand-file-name "specials.lua" dir) (elisp-data--specials-file))
   (elisp-data--write (expand-file-name "functions.lua" dir) (elisp-data--functions-file))
   (elisp-data--write (expand-file-name "case.lua" dir) (elisp-data--case-file))
-  (elisp-data--write (expand-file-name "width.lua" dir) (elisp-data--width-file)))
+  (elisp-data--write (expand-file-name "width.lua" dir) (elisp-data--width-file))
+  (elisp-data--write (expand-file-name "alnum.lua" dir) (elisp-data--alnum-file)))
 
 (defun elisp-data-dump-truth (file)
   "Write every code point's syntax under each table to FILE."

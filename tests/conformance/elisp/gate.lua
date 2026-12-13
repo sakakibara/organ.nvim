@@ -139,6 +139,9 @@ local function check_chars(path)
             differ(c, kind .. " of its string", got, f[8 + k])
           end
         end
+        if (chars.alnum(c) and "1" or "0") ~= f[12] then
+          differ(c, "alnum", chars.alnum(c), f[12])
+        end
       end
       n = n + 1
       next_c = c + 1

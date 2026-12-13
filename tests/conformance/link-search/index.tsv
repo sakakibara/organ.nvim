@@ -1,0 +1,4 @@
+# Coverage rows for the link-search area (format: tests/conformance/index.tsv).
+BL-133	tests/conformance/link-search/gate.lua	pass
+BL-134	tests/conformance/link-search/gate.lua	pass
+BL-135	unit	todo
