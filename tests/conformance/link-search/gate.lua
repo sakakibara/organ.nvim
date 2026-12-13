@@ -488,8 +488,9 @@ local function searches(int, names, links, text)
   for _, lk in ipairs(links) do
     local s = text:find(lk.text, 1, true)
     if s then
-      local before = text:sub(1, s - 1)
-      local avoid = vim.fn.strchars(before) + 2
+      -- org-link-open passes the link's start (its "[[") plus 2.
+      local open = text:find("[[", s, true)
+      local avoid = vim.fn.strchars(text:sub(1, open - 1)) + 2
       add(lk.name, avoid)
       add("*" .. lk.name, avoid)
     end

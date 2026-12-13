@@ -56,10 +56,13 @@ do
   assert(a.kind == "url" and a.url == "mailto:a@b.com")
 end
 
--- headline search → headline_search
+-- internal links → a search in the link's own buffer
 do
-  local a = link.open("*Gamma Section")
-  assert(a.kind == "headline_search" and a.title_match == "Gamma Section")
+  for _, t in ipairs({ "*Gamma Section", "#sec-id", "(ref)", "plain words" }) do
+    local a = link.open(t, nil, { link = { 3, 4 } })
+    assert(a.kind == "search" and a.search == t, vim.inspect(a))
+    assert(vim.deep_equal(a.link, { 3, 4 }), vim.inspect(a))
+  end
 end
 
 -- bare path → edit_file

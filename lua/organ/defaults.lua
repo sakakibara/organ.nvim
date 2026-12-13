@@ -1379,6 +1379,14 @@ return {
   -- confirmation; `elisp:` is always rejected (no in-Neovim evaluator).
   links = {
     allow_unsafe = false,
+    -- When `[[text]]', `[[*Title]]' or a `::search' option in an Org file
+    -- matches no target, name or heading (Emacs
+    -- `org-link-search-must-match-exact-headline'):
+    --   "query-to-create" -- ask to create the heading
+    --   true              -- report no match
+    --   false             -- search the words of `[[text]]' or `::words'
+    --                        as plain text; `[[*Title]]' reports no match
+    search_must_match_exact_headline = "query-to-create",
     -- Policy for `:Org store_link` when the cursor is on a headline
     -- (mirror Emacs `org-id-link-to-org-use-id`):
     --   "create"                 — always assign a fresh :ID: when

@@ -2,8 +2,7 @@
 --
 -- M.resolve(target_text) -> (target_type, stripped_target)
 --   Classifies an org link target by prefix.
---
--- M.open is implemented in a later task once query.get_by_id exists.
+-- M.open(target_text, source, opts) -> action record; M.dispatch acts on it.
 
 local M = {}
 
@@ -70,6 +69,16 @@ local function apply_abbrev(template, tag)
   return template .. tag
 end
 
+-- `~user' or `~user/...' naming an existing user's home directory.
+local function home_dir(path)
+  local user = path:match("^~([^/]+)")
+  if not user then
+    return false
+  end
+  local expanded = vim.fn.expand("~" .. vim.fn.fnameescape(user))
+  return expanded ~= "~" .. user and vim.fn.isdirectory(expanded) == 1
+end
+
 function M.resolve(target_text, opts)
   if type(target_text) ~= "string" or target_text == "" then
     return "text", target_text or ""
@@ -115,11 +124,20 @@ function M.resolve(target_text, opts)
     return "headline", target_text:sub(2)
   end
 
+  -- A path org-element reads as a file link (`file-name-absolute-p', or
+  -- relative with ./ or ../), with its `::' search option split off.
   if
     target_text:sub(1, 1) == "/"
     or target_text:sub(1, 2) == "./"
     or target_text:sub(1, 3) == "../"
+    or target_text == "~"
+    or target_text:sub(1, 2) == "~/"
+    or home_dir(target_text)
   then
+    local file_part, anchor = target_text:match("^(.-)::(.*)$")
+    if file_part then
+      return "file", file_part, anchor
+    end
     return "file", target_text
   end
 
@@ -183,8 +201,18 @@ function M.open(target_text, source_file_path, opts)
     return { kind = "url", url = target }
   end
 
-  if ttype == "headline" then
-    return { kind = "headline_search", title_match = target }
+  if ttype == "headline" or ttype == "text" then
+    -- An internal link: `*H`, `#id`, `(ref)` or fuzzy text (after any
+    -- #+LINK expansion), searched in the buffer the link is in
+    -- (org-link-search).  org-element's link parser collapses a path's
+    -- line breaks.
+    local s = ttype == "headline" and ("*" .. target) or (target or "")
+    return {
+      kind = "search",
+      search = (s:gsub("[ \t]*\n[ \t]*", " ")),
+      link = opts and opts.link,
+      bufnr = opts and opts.bufnr,
+    }
   end
 
   if ttype == "info" then
@@ -207,11 +235,7 @@ function M.open(target_text, source_file_path, opts)
     return { kind = "unsafe", scheme = ttype, command = target }
   end
 
-  if ttype and ttype ~= "text" then
-    return { kind = "property_value", key = ttype, value = target }
-  end
-
-  return { kind = "error", reason = "unsupported target: " .. tostring(target_text) }
+  return { kind = "property_value", key = ttype, value = target }
 end
 
 -- Dispatch the side-effect kinds that aren't already handled elsewhere.
@@ -256,121 +280,171 @@ function M.dispatch_unsafe(action)
   end
 end
 
--- Search-string form used by `org-link-search`: statistics cookies
--- dropped, whitespace collapsed, case folded.
-local function normalize_search_string(s)
-  s = s:gsub("%[%d*%%%]", " "):gsub("%[%d*/%d*%]", " ")
-  s = s:gsub("[ \t]+", " "):match("^%s*(.-)%s*$")
-  return s:upper()
+-- Line `lnum' of buffer `bufnr' is a heading.
+local function heading_line(bufnr, lnum)
+  local line = vim.api.nvim_buf_get_lines(bufnr, lnum - 1, lnum, false)[1] or ""
+  return line:match("^%*+ ") ~= nil
 end
 
--- Headline text without TODO keyword, priority, COMMENT and tags
--- (`(org-get-heading t t t t)`), or nil when `line` is not a headline.
-local function headline_search_text(line, todo_keywords)
-  local level, rest = require("organ.headline").split(line)
-  if not level then
-    return nil
-  end
-  rest = rest:gsub("[ \t]+:[%w_@#%%:\128-\255]+:[ \t]*$", "")
-  local first, after = rest:match("^(%S+)%s*(.*)$")
-  if first and todo_keywords[first] then
-    rest = after
-  end
-  rest = rest:gsub("^%[#[%u%d]%][ \t]*", "")
-  rest = rest:gsub("^COMMENT[ \t]+", "")
-  return rest
-end
-
-function M.dispatch_edit_file(action)
-  require("organ.buf").visit(action.path)
-  if not action.anchor then
+-- Show line `lnum' as Emacs's `ancestors' detail does after a link search
+-- or line jump in an Org buffer: its heading's ancestors open, and the
+-- entry too when the line is not the heading itself.
+local function reveal(bufnr, lnum)
+  bufnr = (bufnr == nil or bufnr == 0) and vim.api.nvim_get_current_buf() or bufnr
+  if vim.bo[bufnr].filetype ~= "org" then
     return
   end
-
-  local a = action.anchor
-  local lookup
-  if a:sub(1, 1) == "*" then
-    lookup = { kind = "headline", value = a:sub(2) }
-  elseif a:sub(1, 1) == "#" then
-    lookup = { kind = "custom_id", value = a:sub(2) }
-  elseif a:match("^/.+/$") then
-    lookup = { kind = "regex", value = a:sub(2, -2) }
-  elseif a:match("^%d+$") then
-    lookup = { kind = "line", value = tonumber(a) }
+  local marks = require("organ.fold.marks")
+  local winid = vim.api.nvim_get_current_win()
+  local function run()
+    if not vim.api.nvim_buf_is_valid(bufnr) then
+      return
+    end
+    if not (vim.api.nvim_win_is_valid(winid) and vim.api.nvim_win_get_buf(winid) == bufnr) then
+      winid = vim.fn.bufwinid(bufnr)
+    end
+    local heading = heading_line(bufnr, lnum)
+    local body_hidden = heading
+      and winid > 0
+      and lnum < vim.api.nvim_buf_line_count(bufnr)
+      and vim.api.nvim_win_call(winid, function()
+        return vim.fn.foldclosed(lnum + 1) ~= -1
+      end)
+    pcall(marks.reveal, bufnr, lnum)
+    if body_hidden then
+      -- `ancestors' shows the heading, not its entry.
+      pcall(marks.close, bufnr, lnum)
+    end
+    if winid > 0 and not heading then
+      pcall(vim.api.nvim_win_call, winid, function()
+        vim.cmd("normal! zv")
+      end)
+    end
+  end
+  -- A file just opened gets its startup visibility on the next tick;
+  -- reveal after it, not before.
+  if marks.startup_coming(bufnr) then
+    require("organ.errors").schedule("organ.link", run)
   else
-    lookup = { kind = "text", value = a }
+    run()
   end
+end
 
-  -- DB fast path for headline / custom_id.
-  local row = nil
-  if lookup.kind == "headline" or lookup.kind == "custom_id" then
-    local query = require("organ.query")
-    if lookup.kind == "headline" then
-      local wanted = normalize_search_string(lookup.value)
-      local rows = query.headlines({ file = action.path, title_match = lookup.value })
-      for _, r in ipairs(rows) do
-        if normalize_search_string(r.title) == wanted then
-          row = r
-          break
-        end
-      end
-    else
-      local rows = query.headlines({
-        file = action.path,
-        has_property = "CUSTOM_ID",
-        include_properties = true,
-      })
-      for _, r in ipairs(rows) do
-        local props = r.properties or {}
-        if props["CUSTOM_ID"] == lookup.value then
-          row = r
-          break
-        end
-      end
-    end
+-- The buffer's text as Emacs reads the file: its lines, and a final
+-- newline when the file has one ('eol').
+local function buffer_text(bufnr)
+  local empty = vim.api.nvim_buf_call(bufnr, function()
+    return vim.fn.line2byte(vim.fn.line("$") + 1) == -1
+  end)
+  if empty then
+    return ""
   end
+  local text = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), "\n")
+  if vim.bo[bufnr].eol then
+    text = text .. "\n"
+  end
+  return text
+end
 
-  if row then
-    pcall(vim.api.nvim_win_set_cursor, 0, { row.line_start + 1, 0 })
-    return
-  end
-
-  -- File-buffer scan fallback.
-  if lookup.kind == "line" then
-    pcall(vim.api.nvim_win_set_cursor, 0, { lookup.value, 0 })
-    return
-  end
-
-  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-  local wanted, todo_keywords
-  if lookup.kind == "headline" then
-    wanted = normalize_search_string(lookup.value)
-    todo_keywords = {}
-    local todo = require("organ.todo")
-    for _, k in ipairs(todo.all_keywords(todo.effective_sequences(0))) do
-      todo_keywords[k] = true
-    end
-  end
-  for i, line in ipairs(lines) do
-    local hit = false
-    if lookup.kind == "headline" then
-      local text = headline_search_text(line, todo_keywords)
-      hit = text ~= nil and normalize_search_string(text) == wanted
-    elseif lookup.kind == "custom_id" then
-      hit = line:match("^%s*:CUSTOM_ID:%s+" .. vim.pesc(lookup.value) .. "%s*$") ~= nil
-    elseif lookup.kind == "regex" then
-      local ok, m = pcall(string.match, line, lookup.value)
-      hit = ok and m ~= nil
-    elseif lookup.kind == "text" then
-      hit = line:find(lookup.value, 1, true) ~= nil
-    end
-    if hit then
+-- A `::/regexp/' option, matched as a Lua pattern line by line until the
+-- occur sparse tree takes Emacs regexps (BL-108, 8.10).
+local function regexp_jump(bufnr, pattern)
+  for i, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    local ok, m = pcall(string.match, line, pattern)
+    if ok and m ~= nil then
       pcall(vim.api.nvim_win_set_cursor, 0, { i, 0 })
       return
     end
   end
+  require("organ.notify").error("No match for regexp: " .. pattern)
+end
 
-  require("organ.notify").warn("organ: anchor not found: " .. action.anchor)
+-- Write `text' over buffer `bufnr' as one change, replacing only the
+-- lines that differ.
+local function write_text(bufnr, text)
+  local new = vim.split(text, "\n", { plain = true })
+  if new[#new] == "" then
+    new[#new] = nil
+  end
+  local old = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local first = 1
+  while first <= #old and first <= #new and old[first] == new[first] do
+    first = first + 1
+  end
+  vim.api.nvim_buf_set_lines(bufnr, first - 1, -1, false, vim.list_slice(new, first))
+  vim.bo[bufnr].eol = true
+end
+
+local function set_cursor(bufnr, row, col)
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ""
+  local byte = col > 0 and vim.fn.byteidxcomp(line, col) or 0
+  if byte < 0 then
+    byte = #line
+  end
+  pcall(vim.api.nvim_win_set_cursor, 0, { row + 1, byte })
+end
+
+--- Search `s' in buffer `bufnr' as `org-link-search' does and move the
+--- cursor there; `avoid' is the character offset a fuzzy link passes so
+--- that it does not find itself.
+function M.dispatch_search(bufnr, s, avoid)
+  bufnr = (bufnr == nil or bufnr == 0) and vim.api.nvim_get_current_buf() or bufnr
+  local ls = require("organ.link_search")
+  local todo = require("organ.todo")
+  local org = vim.bo[bufnr].filetype == "org"
+  local doc = ls.doc(buffer_text(bufnr), {
+    org = org,
+    todo_keywords = org and todo.all_keywords(todo.effective_sequences(bufnr)) or {},
+  })
+  local cfg = require("organ.buf_config").read(bufnr, "links") or {}
+  local must = cfg.search_must_match_exact_headline
+  if must == nil then
+    must = "query-to-create"
+  end
+  local r = ls.search(doc, s, { avoid = avoid, must_match = must })
+  if r.kind == "dedicated" or r.kind == "fuzzy" then
+    set_cursor(bufnr, r.row, r.col)
+    reveal(bufnr, r.row + 1)
+  elseif r.kind == "create" then
+    if not vim.bo[bufnr].modifiable or vim.bo[bufnr].readonly then
+      require("organ.notify").error(r.message)
+      return
+    end
+    -- The follow scan does not read escaped brackets yet (BL-109, 8.10):
+    -- a backslash may mean a cut-short path, so nothing is created from
+    -- it.  Delete with BL-109's fix.
+    if s:find("\\", 1, true) then
+      require("organ.notify").error(r.message)
+      return
+    end
+    local ans = vim.fn.confirm("No match - create this as a new heading?", "&Yes\n&No", 2)
+    if ans ~= 1 then
+      require("organ.notify").error(r.message)
+      return
+    end
+    local edit = ls.create_edit(doc, r.title)
+    write_text(bufnr, edit.text)
+    set_cursor(bufnr, edit.row, 0)
+  elseif r.kind == "occur" then
+    regexp_jump(bufnr, r.regexp)
+  else
+    require("organ.notify").error(r.message)
+  end
+end
+
+function M.dispatch_edit_file(action)
+  require("organ.buf").visit(action.path)
+  local a = action.anchor
+  if not a then
+    return
+  end
+  if a:match("^%d+$") then
+    local n = math.max(1, math.min(tonumber(a), vim.api.nvim_buf_line_count(0)))
+    pcall(vim.api.nvim_win_set_cursor, 0, { n, 0 })
+    reveal(0, n)
+    return
+  end
+  M.dispatch_search(0, a, nil)
 end
 
 function M.dispatch_property_value(action)
@@ -436,8 +510,20 @@ function M.dispatch(action)
     else
       require("organ.notify").info("organ: url " .. action.url)
     end
-  elseif action.kind == "headline_search" then
-    require("organ.notify").warn("organ: headline search not wired: " .. action.title_match)
+  elseif action.kind == "search" then
+    local bufnr = action.bufnr or vim.api.nvim_get_current_buf()
+    local avoid
+    local s = action.search
+    if action.link and s:sub(1, 1) ~= "#" and not s:match("^%(.*%)$") then
+      -- org-link-open passes a fuzzy link's start plus 2, counting every
+      -- code point as Emacs does.
+      local row, bcol = action.link[1], action.link[2]
+      local before = vim.api.nvim_buf_get_lines(bufnr, 0, row, false)
+      local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ""
+      before[#before + 1] = line:sub(1, bcol)
+      avoid = vim.fn.strchars(table.concat(before, "\n")) + 2
+    end
+    M.dispatch_search(bufnr, s, avoid)
   elseif action.kind == "property_value" then
     M.dispatch_property_value(action)
   elseif action.kind == "man" then
@@ -581,10 +667,11 @@ function M.follow(opts)
       break
     end
   end
-  local target_text
+  local target_text, link_at
   for _, lk in ipairs(links) do
     if col >= lk.start and col <= lk["end"] then
       target_text = lk.target
+      link_at = { line - 1, lk.start - 1 }
       break
     end
   end
@@ -610,8 +697,12 @@ function M.follow(opts)
   pcall(function()
     require("organ.mark_ring").push()
   end)
-  local action =
-    M.open(target_text, source, { abbrev = M.parse_abbrev(bufnr), bufnr = bufnr, line = line })
+  local action = M.open(target_text, source, {
+    abbrev = M.parse_abbrev(bufnr),
+    bufnr = bufnr,
+    line = line,
+    link = link_at,
+  })
   M.dispatch(action)
 end
 

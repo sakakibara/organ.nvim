@@ -958,6 +958,24 @@ Backlinks                                             *organ-config-backlinks*
      `help`        `"g?"` — show keymap help
 
 ------------------------------------------------------------------------------
+Links                                                     *organ-config-links*
+
+                                             *organ-config-links-allow_unsafe*
+    `links.allow_unsafe` (bool, default: `false`)
+    Run `shell:` links (after a confirmation). `elisp:` links are
+    never evaluated.
+
+                         *organ-config-links-search_must_match_exact_headline*
+    `links.search_must_match_exact_headline`
+    (`"query-to-create"`, `true` or `false`; default: `"query-to-create"`)
+    What following `[[text]]`, `[[*Title]]` or a `::search` option does
+    in an Org file when nothing matches (Emacs
+    `org-link-search-must-match-exact-headline`): `"query-to-create"`
+    asks to create the heading; `true` reports no match; `false`
+    searches the words of `[[text]]` or `::words` as plain text, and
+    reports no match for `[[*Title]]`.
+
+------------------------------------------------------------------------------
 Sparse trees                                             *organ-config-sparse*
 
                                                  *organ-config-sparse-enabled*
@@ -1847,6 +1865,22 @@ Find                                                          *organ-cmd-find*
     ... with no brackets), or an angle link (`<https://...>`).  Plain
     and angle links are recognized for the schemes the resolver
     knows, matching Emacs's registered-link-types rule.
+
+    Internal links search the buffer the link is in, as Emacs's
+    `org-link-search` does, and so does a file link's `::search`
+    option in the file it opens:
+    `[[#id]]`      the heading whose `CUSTOM_ID` is `id` (any case)
+    `[[(ref)]]`    the coderef `ref` in a src or example block
+    `[[*Title]]`   the heading titled `Title`, ignoring TODO keyword,
+                 priority, `COMMENT`, tags, statistics cookies, case
+                 and spacing
+    `[[text]]`     a `<<text>>` target, then an element named
+                 `#+NAME: text`, then a heading titled `text`
+    `::12`         line 12 (the last line when the file is shorter)
+    With no match in an Org file, organ asks to create the heading at
+    the end of the file (see |organ-config-links|). In other files
+    `text` is searched as plain words. The destination's headings are
+    unfolded.
 
 *:Org-hover*
     `:Org hover`

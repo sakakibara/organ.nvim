@@ -15,6 +15,11 @@ pcall(function()
   })
 end)
 
+-- Files a link visits are Org buffers by extension, as in a session with
+-- the plugin; only detection, no ftplugins.
+vim.filetype.add({ extension = { org = "org" } })
+vim.cmd("filetype on")
+
 -- Case roots are made under HOME, as on the Emacs side.
 vim.env.HOME = vim.fn.fnamemodify(vim.fn.tempname(), ":h")
 
