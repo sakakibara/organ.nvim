@@ -86,16 +86,6 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '22'
-      - name: tools (macos)
-        if: runner.os == 'macOS'
-        run: brew install coreutils librsvg && echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
-      - name: tools (windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          command -v make || C:/msys64/usr/bin/pacman -S --noconfirm --needed make
-          echo "C:/msys64/usr/bin" >> "$GITHUB_PATH"
-          for t in make timeout cc gcc sqlite3 bash; do printf '%s: ' $t; command -v $t || echo missing; done
       - name: run test suite
         shell: bash
         run: make test
