@@ -52,7 +52,7 @@ demo-deps:
 # at the revisions it pins and compiles them locally; ORGAN_GRAMMAR_SRC
 # builds local checkouts instead (see CONTRIBUTING.md).
 grammar:
-	@$(NVIM) --clean --headless --cmd "set rtp+=$(PWD)" \
+	@$(NVIM) --clean --headless --cmd "set rtp+=$(CURDIR)" \
 	  -c 'lua local ok, err = require("organ.grammar_install").install(); if not ok then io.stdout:write("grammar install failed: " .. tostring(err) .. "\n"); os.exit(1) end' \
 	  -c 'qa' 2>/dev/null
 	@test -f "$(GRAMMAR)" || (echo "grammar build failed: $(GRAMMAR) not found" && exit 1)
