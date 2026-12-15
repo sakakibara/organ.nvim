@@ -86,6 +86,12 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '22'
+      - name: grammar build output
+        shell: bash
+        run: |
+          export XDG_DATA_HOME="$PWD/tests/.tmp/xdg-data"
+          nvim --clean --headless --cmd "set rtp+=$PWD" -c 'lua local ok, err = require("organ.grammar_install").install(); print(tostring(ok), tostring(err))' -c qa 2>&1 | tail -40
+          ls -R tests/.tmp/xdg-data/nvim/organ 2>&1 | head -30
       - name: run test suite
         shell: bash
         run: make test
