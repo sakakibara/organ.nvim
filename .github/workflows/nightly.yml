@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 20
     permissions: {contents: read}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: install neovim
         uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1
@@ -34,7 +34,7 @@ jobs:
             sqlite3 libsqlite3-0 libnotify-bin at libcairo2 librsvg2-bin
 
       - name: setup node (for tree-sitter generate)
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
