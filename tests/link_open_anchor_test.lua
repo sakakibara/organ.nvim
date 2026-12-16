@@ -85,7 +85,10 @@ end
 do
   local a = link.open("file:$HOME/bar.org", source_file)
   local home = vim.fn.expand("$HOME")
-  assert(a.path == home .. "/bar.org", "expected " .. home .. "/bar.org; got " .. tostring(a.path))
+  assert(
+    a.path == require("organ.path").normalize(home .. "/bar.org"),
+    "expected " .. home .. "/bar.org; got " .. tostring(a.path)
+  )
 end
 
 -- No source_file_path → cwd-relative fallback (fnamemodify :p).

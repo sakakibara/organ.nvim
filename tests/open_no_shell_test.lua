@@ -26,8 +26,8 @@ vim.fn.mkdir(dir, "p")
 vim.fn.chdir(dir)
 
 local function marker_exists(name)
-  for entry in vim.fs.dir(dir) do
-    if entry:find(name, 1, true) then
+  for entry, kind in vim.fs.dir(dir) do
+    if kind == "directory" and entry:find(name, 1, true) then
       return true
     end
   end
