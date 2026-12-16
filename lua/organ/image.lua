@@ -1,7 +1,7 @@
 -- Image reveal for organ.nvim.
 --
 -- Tier A (universal): open `[[file:image.png]]` under cursor in the system
---   default viewer (`open` on macOS, `xdg-open` on Linux, `start` on
+--   default viewer (`open` on macOS, `xdg-open` on Linux, ShellExecute on
 --   Windows). Works in any terminal.
 --
 -- Tier B (opt-in): when `image.nvim` is installed and `image.inline = true`,
@@ -79,11 +79,16 @@ local function link_target_at_cursor(bufnr)
 end
 
 local function open_in_system(path)
+  if vim.fn.has("win32") == 1 then
+    local ok, err = require("organ.shell_open").open((path:gsub("/", "\\")))
+    if not ok then
+      require("organ.notify").error("organ: cannot open " .. path .. ": " .. err)
+    end
+    return ok
+  end
   local opener
   if vim.fn.has("mac") == 1 then
     opener = { "open", path }
-  elseif vim.fn.has("win32") == 1 or vim.fn.has("win64") == 1 then
-    opener = { "cmd.exe", "/c", "start", "", path }
   else
     opener = { "xdg-open", path }
   end
