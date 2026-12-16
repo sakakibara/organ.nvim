@@ -6,10 +6,6 @@ local function path()
   return vim.fn.stdpath("data") .. "/organ/clock.json"
 end
 
-local function ensure_parent()
-  vim.fn.mkdir(vim.fn.fnamemodify(path(), ":h"), "p")
-end
-
 function M.load()
   local p = path()
   if not vim.loop.fs_stat(p) then
@@ -35,16 +31,12 @@ function M.load()
 end
 
 function M.save(state)
-  ensure_parent()
   local p = path()
-  local tmp = p .. ".tmp." .. tostring(vim.loop.os_getpid())
-  local f, err = io.open(tmp, "w")
-  if not f then
-    error("clock.state: open " .. tmp .. ": " .. tostring(err))
+  local ok, err =
+    require("organ.path").write_atomic(p, vim.fn.json_encode(state), { keep_bak = false })
+  if not ok then
+    error("clock.state: " .. tostring(err))
   end
-  f:write(vim.fn.json_encode(state))
-  f:close()
-  os.rename(tmp, p)
 end
 
 function M.clear()

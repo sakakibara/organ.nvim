@@ -42,20 +42,7 @@ end
 
 function M.save(state)
   vim.fn.mkdir(dir(), "p")
-  local path = M.path()
-  local tmp = path .. ".tmp"
-  local fd, err = io.open(tmp, "w")
-  if not fd then
-    return false, err
-  end
-  fd:write(vim.json.encode(state))
-  fd:close()
-  local ok = os.rename(tmp, path)
-  if not ok then
-    os.remove(tmp)
-    return false, "rename failed"
-  end
-  return true
+  return require("organ.path").write_atomic(M.path(), vim.json.encode(state), { keep_bak = false })
 end
 
 function M.set_entries(entries, platform)

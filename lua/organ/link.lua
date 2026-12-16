@@ -494,6 +494,16 @@ function M.dispatch_property_value(action)
   })
 end
 
+-- `url` with the characters a URL may not hold raw percent-encoded, so
+-- the opener receives a valid URL.
+function M.encode_url(url)
+  return (
+    url:gsub('[%c "<>\\^`{|}]', function(c)
+      return string.format("%%%02X", c:byte())
+    end)
+  )
+end
+
 -- Apply an `{ kind = ..., ... }` action returned by `M.open(...)`.  The
 -- action shapes are the canonical link-resolution result; this dispatches
 -- each kind to the right side-effect (open file, jump headline, follow
@@ -505,19 +515,10 @@ function M.dispatch(action)
     require("organ.buf").visit(action.file_path)
     vim.api.nvim_win_set_cursor(0, { action.line, 0 })
   elseif action.kind == "url" then
-    local runtime_open = vim.ui.open
-      and (debug.getinfo(vim.ui.open, "S").source or ""):find("[/\\]lua[/\\]vim[/\\]ui%.lua$")
-    if vim.fn.has("win32") == 1 and (runtime_open or not vim.ui.open) then
-      local shell_open = require("organ.shell_open")
-      shell_open.open(shell_open.encode_url(action.url), function(ok, err)
-        if not ok then
-          require("organ.notify").error("organ: cannot open " .. action.url .. ": " .. err)
-        end
-      end)
-    elseif vim.ui.open then
-      vim.ui.open(action.url)
-    else
-      require("organ.notify").info("organ: url " .. action.url)
+    local url = M.encode_url(action.url)
+    local obj, err = require("organ.compat").ui_open(url)
+    if not obj then
+      require("organ.notify").error("organ: cannot open " .. url .. ": " .. tostring(err))
     end
   elseif action.kind == "search" then
     local bufnr = action.bufnr or vim.api.nvim_get_current_buf()
