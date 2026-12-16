@@ -260,6 +260,7 @@ end
 -- target type).
 M._is_image_path = is_image_path
 M._link_target_at_cursor = link_target_at_cursor
+M._open_in_system = open_in_system
 
 M.commands = {
   image_reveal = {
