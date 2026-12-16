@@ -25,13 +25,16 @@ jobs:
 
   test:
     needs: [gate]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     permissions: {contents: read}
     strategy:
       fail-fast: false
       matrix:
-        nvim-version: [v0.11.0, stable]
+        include:
+          - {os: ubuntu-latest, nvim-version: v0.11.0}
+          - {os: ubuntu-latest, nvim-version: stable}
+          - {os: macos-latest, nvim-version: stable}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
@@ -41,11 +44,18 @@ jobs:
           neovim: true
           version: ${{ matrix.nvim-version }}
 
-      - name: install system dependencies
+      - name: install system dependencies (linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             sqlite3 libsqlite3-0 libnotify-bin at libcairo2 librsvg2-bin
+
+      - name: install system dependencies (macos)
+        if: runner.os == 'macOS'
+        run: |
+          brew install coreutils librsvg
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
 
       - name: setup node (for tree-sitter generate)
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
