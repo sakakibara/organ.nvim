@@ -27,7 +27,7 @@ assert(path.canonical(without_slash) == without_slash, "idempotent")
 
 -- Relative path becomes absolute (resolved via cwd).
 local rel_canon = path.canonical("README")
-assert(rel_canon and rel_canon:sub(1, 1) == "/", "relative → absolute: " .. tostring(rel_canon))
+assert(rel_canon and path.is_absolute(rel_canon), "relative → absolute: " .. tostring(rel_canon))
 
 -- Symlinked dir: write a file, create a symlink to its parent, canonical of the
 -- symlink path matches canonical of the real path.
@@ -52,7 +52,7 @@ assert(
 local missing = tmp .. "/does/not/exist.org"
 local c_miss = path.canonical(missing)
 assert(
-  c_miss and c_miss:sub(1, 1) == "/",
+  c_miss and path.is_absolute(c_miss),
   "non-existent path should still return a usable absolute key: " .. tostring(c_miss)
 )
 

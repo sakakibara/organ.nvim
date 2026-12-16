@@ -75,20 +75,29 @@ end
 do
   local a = link.open("file:~/foo.org", source_file)
   local home = vim.fn.expand("~")
-  assert(a.path == home .. "/foo.org", "expected " .. home .. "/foo.org; got " .. tostring(a.path))
+  assert(
+    a.path == require("organ.path").normalize(home .. "/foo.org"),
+    "expected " .. home .. "/foo.org; got " .. tostring(a.path)
+  )
 end
 
 -- $VAR expansion (using HOME, which is set in any test env).
 do
   local a = link.open("file:$HOME/bar.org", source_file)
   local home = vim.fn.expand("$HOME")
-  assert(a.path == home .. "/bar.org", "expected " .. home .. "/bar.org; got " .. tostring(a.path))
+  assert(
+    a.path == require("organ.path").normalize(home .. "/bar.org"),
+    "expected " .. home .. "/bar.org; got " .. tostring(a.path)
+  )
 end
 
 -- No source_file_path → cwd-relative fallback (fnamemodify :p).
 do
   local a = link.open("file:cwdrel.org", nil)
-  assert(a.path:sub(1, 1) == "/", "cwd-relative should yield absolute path; got " .. a.path)
+  assert(
+    require("organ.path").is_absolute(a.path),
+    "cwd-relative should yield absolute path; got " .. a.path
+  )
   assert(a.path:match("/cwdrel%.org$"), "expected suffix /cwdrel.org; got " .. a.path)
 end
 

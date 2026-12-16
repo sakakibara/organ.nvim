@@ -121,7 +121,7 @@ local function resolve_one(entry, includes, excludes)
     local matches = vim.fn.glob(entry, false, true)
     for _, m in ipairs(matches) do
       if m:match("%.org$") or m:match("%.org_archive$") then
-        target[#target + 1] = m
+        target[#target + 1] = require("organ.path").normalize(m)
       end
     end
     return
@@ -132,6 +132,7 @@ local function resolve_one(entry, includes, excludes)
   if not stat then
     return
   end
+  p = require("organ.path").normalize(p)
   if stat.type == "directory" then
     local h = vim.uv.fs_scandir(p)
     if not h then
@@ -146,7 +147,7 @@ local function resolve_one(entry, includes, excludes)
         (t == "file" or t == "link")
         and (name:match("%.org$") or name:match("%.org_archive$"))
       then
-        target[#target + 1] = p .. "/" .. name
+        target[#target + 1] = require("organ.path").join(p, name)
       end
     end
   else

@@ -196,12 +196,10 @@ local function resolve_archive_path(file_template, src_path)
     local src_basename = vim.fn.fnamemodify(src_path, ":t")
     fp = fp:gsub("%%s", src_basename)
   end
+  local pathmod = require("organ.path")
   fp = vim.fn.expand(fp) -- expand `~`
-  if not fp:match("^/") then
-    -- Relative -> resolve against the source's directory.
-    fp = vim.fn.fnamemodify(src_path, ":h") .. "/" .. fp
-  end
-  return vim.fn.fnamemodify(fp, ":p")
+  fp = pathmod.join(vim.fn.fnamemodify(src_path, ":h"), fp)
+  return pathmod.normalize(vim.fn.fnamemodify(fp, ":p"))
 end
 
 -- Look for an `:ARCHIVE:` property on the subtree being archived.
@@ -614,7 +612,7 @@ function M.archive_subtree(opts)
   if src_path == "" then
     return "buffer has no file path"
   end
-  src_path = vim.fn.fnamemodify(src_path, ":p") -- expand to absolute
+  src_path = require("organ.path").normalize(vim.fn.fnamemodify(src_path, ":p"))
 
   -- 4. Resolve archive destination from (in order): subtree
   --    `:ARCHIVE:` property, buffer `#+ARCHIVE:` directive, config
@@ -1073,7 +1071,8 @@ function M.unarchive(opts)
   if not dest_str or dest_str == "" then
     return "no :ARCHIVE_FILE: property on this subtree -- can't unarchive without it"
   end
-  local dest_path = vim.fn.fnamemodify(vim.fn.expand(dest_str), ":p")
+  local dest_path =
+    require("organ.path").normalize(vim.fn.fnamemodify(vim.fn.expand(dest_str), ":p"))
   if not vim.loop.fs_stat(dest_path) then
     return "destination file does not exist: " .. dest_path
   end

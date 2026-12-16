@@ -13,7 +13,8 @@ local FILE_KINDS = {
 }
 
 local function expand(p)
-  return vim.fn.expand(p)
+  local e = vim.fn.expand(p)
+  return require("organ.path").normalize(e) or e
 end
 
 local function ensure_file(path)

@@ -1177,10 +1177,10 @@ function M.execute(bufnr, line, state, block)
   if params.file and block.args.file and block.args.file ~= "" then
     local target = block.args.file
     local path = target
-    if not path:match("^[/~]") then
+    if path:sub(1, 1) ~= "~" then
       local base = block.args["output-dir"] or vim.api.nvim_buf_get_name(bufnr)
       base = base ~= "" and vim.fn.fnamemodify(base, ":h") or vim.fn.getcwd()
-      path = base .. "/" .. path
+      path = require("organ.path").join(base, path)
     end
     local written, werr = require("organ.path").write_atomic(vim.fn.expand(path), stdout .. "\n")
     if not written then
@@ -1320,11 +1320,11 @@ local function real_path(path)
   local abs = vim.fn.fnamemodify(path, ":p")
   local resolved = vim.uv.fs_realpath(abs)
   if resolved then
-    return resolved
+    return require("organ.path").normalize(resolved)
   end
   local dir = vim.uv.fs_realpath(vim.fn.fnamemodify(abs, ":h"))
   if dir then
-    return dir .. "/" .. vim.fn.fnamemodify(abs, ":t")
+    return require("organ.path").normalize(dir .. "/" .. vim.fn.fnamemodify(abs, ":t"))
   end
   return vim.fs.normalize(abs)
 end
@@ -1365,9 +1365,9 @@ function M.tangle(bufnr)
     end
     if tangle and tangle ~= "no" and tangle ~= "" then
       if tangle:sub(1, 1) == "~" then
-        tangle = vim.fn.fnamemodify(tangle, ":p")
-      elseif tangle:sub(1, 1) ~= "/" then
-        tangle = source_dir .. "/" .. tangle
+        tangle = require("organ.path").normalize(vim.fn.fnamemodify(tangle, ":p"))
+      else
+        tangle = require("organ.path").join(source_dir, tangle)
       end
       local body = dedent(block.body_lines)
       if noweb_wanted(args.noweb, "tangle") then
