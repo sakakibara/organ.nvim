@@ -93,8 +93,9 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          export XDG_DATA_HOME="$(cygpath -m "$PWD")/tests/.tmp/xdg-data"
           for t in db_test indexer_test agenda_buffer_test; do
-            echo "=== $t"; timeout 120 nvim --headless -l tests/$t.lua && echo exit=0 || echo "exit=$?"
+            echo "=== $t"; timeout 120 nvim --headless -l tests/$t.lua </dev/null 2>&1 | tail -30 && echo "exit=${PIPESTATUS[0]}"
           done
           nvim --clean --headless --cmd "set rtp+=$(cygpath -m "$PWD")" -c 'lua io.stdout:write(vim.inspect({pcall(require, "organ.db")}) .. "\n")' -c qa || echo "exit=$?"
 
