@@ -75,7 +75,10 @@ end
 do
   local a = link.open("file:~/foo.org", source_file)
   local home = vim.fn.expand("~")
-  assert(a.path == home .. "/foo.org", "expected " .. home .. "/foo.org; got " .. tostring(a.path))
+  assert(
+    a.path == require("organ.path").normalize(home .. "/foo.org"),
+    "expected " .. home .. "/foo.org; got " .. tostring(a.path)
+  )
 end
 
 -- $VAR expansion (using HOME, which is set in any test env).

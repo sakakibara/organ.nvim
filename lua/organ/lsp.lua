@@ -826,7 +826,8 @@ local function root_for(path)
   local org_dir = require("organ.buf_config").read(nil, "org_dir")
   if org_dir and org_dir ~= "" then
     org_dir = vim.fn.fnamemodify(org_dir, ":p"):gsub("/+$", "")
-    local full = vim.fn.fnamemodify(path, ":p")
+    org_dir = require("organ.path").normalize(org_dir) or org_dir
+    local full = require("organ.path").normalize(vim.fn.fnamemodify(path, ":p"))
     if full:sub(1, #org_dir) == org_dir then
       return org_dir
     end

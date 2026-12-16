@@ -1071,7 +1071,8 @@ function M.unarchive(opts)
   if not dest_str or dest_str == "" then
     return "no :ARCHIVE_FILE: property on this subtree -- can't unarchive without it"
   end
-  local dest_path = vim.fn.fnamemodify(vim.fn.expand(dest_str), ":p")
+  local dest_path =
+    require("organ.path").normalize(vim.fn.fnamemodify(vim.fn.expand(dest_str), ":p"))
   if not vim.loop.fs_stat(dest_path) then
     return "destination file does not exist: " .. dest_path
   end

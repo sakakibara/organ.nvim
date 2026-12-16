@@ -59,18 +59,18 @@ local function link_target_at_cursor(bufnr)
       end
       target = target:gsub("^file:", "")
       if target:sub(1, 1) == "~" then
-        target = vim.fn.expand(target)
+        target = require("organ.path").normalize(vim.fn.expand(target))
       elseif require("organ.path").is_absolute(target) then
         -- already absolute
       elseif target:sub(1, 2) == "./" or target:sub(1, 3) == "../" then
         local cur_dir = vim.fn.expand("%:p:h")
-        target = vim.fn.fnamemodify(cur_dir .. "/" .. target, ":p")
+        target = require("organ.path").normalize(vim.fn.fnamemodify(cur_dir .. "/" .. target, ":p"))
       elseif target:match("^[a-zA-Z][a-zA-Z0-9+.-]*://") then
         -- URL — leave alone
       else
         -- bare relative path
         local cur_dir = vim.fn.expand("%:p:h")
-        target = vim.fn.fnamemodify(cur_dir .. "/" .. target, ":p")
+        target = require("organ.path").normalize(vim.fn.fnamemodify(cur_dir .. "/" .. target, ":p"))
       end
       return target
     end
@@ -153,17 +153,17 @@ local function resolve_target(target, bufnr)
   end
   target = target:gsub("^file:", "")
   if target:sub(1, 1) == "~" then
-    return vim.fn.expand(target)
+    return require("organ.path").normalize(vim.fn.expand(target))
   elseif require("organ.path").is_absolute(target) then
     return target
   elseif target:sub(1, 2) == "./" or target:sub(1, 3) == "../" then
     local cur_dir = vim.fn.expand("%:p:h")
-    return vim.fn.fnamemodify(cur_dir .. "/" .. target, ":p")
+    return require("organ.path").normalize(vim.fn.fnamemodify(cur_dir .. "/" .. target, ":p"))
   elseif target:match("^[a-zA-Z][a-zA-Z0-9+.-]*://") then
     return nil -- URLs aren't loaded inline
   end
   local cur_dir = vim.fn.expand("%:p:h")
-  return vim.fn.fnamemodify(cur_dir .. "/" .. target, ":p")
+  return require("organ.path").normalize(vim.fn.fnamemodify(cur_dir .. "/" .. target, ":p"))
 end
 
 -- Walk the buffer for image-link occurrences. Returns a list of

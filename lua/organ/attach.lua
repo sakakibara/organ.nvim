@@ -203,7 +203,7 @@ end
 function M.attach(bufnr, line, src_path)
   local attach_cfg = require("organ.buf_config").read(nil, "attach") or {}
 
-  src_path = vim.fn.fnamemodify(src_path, ":p")
+  src_path = require("organ.path").normalize(vim.fn.fnamemodify(src_path, ":p"))
   if not vim.loop.fs_stat(src_path) then
     return "no such file: " .. src_path
   end

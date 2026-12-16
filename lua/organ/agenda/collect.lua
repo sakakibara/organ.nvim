@@ -147,7 +147,7 @@ local function resolve_one(entry, includes, excludes)
         (t == "file" or t == "link")
         and (name:match("%.org$") or name:match("%.org_archive$"))
       then
-        target[#target + 1] = p .. "/" .. name
+        target[#target + 1] = require("organ.path").join(p, name)
       end
     end
   else
