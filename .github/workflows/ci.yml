@@ -95,14 +95,12 @@ jobs:
         run: |
           export XDG_DATA_HOME="$(cygpath -m "$PWD")/tests/.tmp/xdg-data"
           root=$(cygpath -m "$PWD")
-          probe() { echo "=== $1"; nvim --clean --headless --cmd "set rtp+=$root" -c "lua $2" -c qa </dev/null 2>&1 | tail -20 && echo "exit=${PIPESTATUS[0]}"; }
-          ls -la tests/.tmp/xdg-data/nvim-data/organ/parser/ || true
-          probe sqlite-open 'local h = assert(require("organ.db").open(":memory:")); io.stdout:write("opened\n"); io.stdout:write(vim.inspect({h:exec("CREATE TABLE t(x); INSERT INTO t VALUES (1)")}) .. "\n")'
-          probe sqlite-file 'local p = vim.fn.tempname(); local h = assert(require("organ.db").open(p)); io.stdout:write("opened " .. p .. "\n")'
-          probe ts-add 'local d = vim.fn.stdpath("data") .. "/organ/parser/"; io.stdout:write(tostring(pcall(vim.treesitter.language.add, "org", { path = d .. "org.so" })) .. "\n")'
-          probe ts-parse 'local d = vim.fn.stdpath("data") .. "/organ/parser/"; vim.treesitter.language.add("org", { path = d .. "org.so" }); local t = vim.treesitter.get_string_parser("* TODO x\n", "org"):parse()[1]; io.stdout:write(t:root():sexpr() .. "\n")'
-          probe ts-inline 'local d = vim.fn.stdpath("data") .. "/organ/parser/"; vim.treesitter.language.add("org_inline", { path = d .. "org_inline.so" }); local t = vim.treesitter.get_string_parser("*b* /i/", "org_inline"):parse()[1]; io.stdout:write(t:root():sexpr() .. "\n")'
-          probe setup 'require("organ").setup({}); io.stdout:write("setup ok\n")'
+          probe() { echo "=== $1"; nvim --clean --headless --cmd "set rtp+=$root" -c "lua $2" -c qa </dev/null 2>&1 | tail -20 || echo "exit=${PIPESTATUS[0]}"; }
+          where sqlite3.dll libsqlite3.dll libsqlite3-0.dll winsqlite3.dll 2>&1 || true
+          for n in sqlite3 libsqlite3 libsqlite3-0 winsqlite3; do
+            probe "load $n" 'local ffi = require("ffi"); ffi.cdef("const char *sqlite3_libversion(void); typedef struct sqlite3 sqlite3; int sqlite3_open_v2(const char*, sqlite3**, int, const char*);"); local ok, L = pcall(ffi.load, "'"$n"'"); if not ok then io.stdout:write("no: " .. tostring(L) .. "\n") return end; io.stdout:write("version " .. ffi.string(L.sqlite3_libversion()) .. "\n"); local p = ffi.new("sqlite3*[1]"); io.stdout:write("open rc " .. L.sqlite3_open_v2(":memory:", p, 6, nil) .. "\n")'
+          done
+
 
 
   autolink-oracle:
