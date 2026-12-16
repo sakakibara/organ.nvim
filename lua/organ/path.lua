@@ -2,17 +2,81 @@
 
 local M = {}
 
--- Canonical form: absolute, symlink-resolved, no trailing slash.
--- Returns nil only for nil / empty / non-string input.
--- For non-existent paths (e.g. in-flight delete events), falls back to the
--- absolute-only form so callers can still key tombstones / lookups.
+local IS_WIN = vim.fn.has("win32") == 1
+
+local function windows(win)
+  if win == nil then
+    return IS_WIN
+  end
+  return win
+end
+
+-- The one spelling organ uses for a path on Windows: `/` separators, an
+-- upper-case drive letter, no repeated separators except a leading UNC
+-- `//`, and no trailing separator except on a drive root (`C:/`).  No `~`,
+-- `$VAR`, `.` or `..` handling.  On other systems `p` is returned as is.
+-- `win` overrides the platform, for tests.  Returns nil for nil / "".
+function M.normalize(p, win)
+  if type(p) ~= "string" or p == "" then
+    return nil
+  end
+  if not windows(win) then
+    return p
+  end
+  local s = p:gsub("\\", "/")
+  local unc = s:sub(1, 2) == "//"
+  s = s:gsub("//+", "/")
+  if unc then
+    s = "/" .. s
+  end
+  s = s:gsub("^(%a):", function(d)
+    return d:upper() .. ":"
+  end)
+  if #s > 1 and s:sub(-1) == "/" and not s:match("^%a:/$") and s ~= "//" then
+    s = s:sub(1, -2)
+  end
+  return s
+end
+
+-- True when `p` names a location without reference to a directory: a
+-- leading `/` elsewhere; on Windows also `X:/`, `X:\` and a leading `/`
+-- or `\` (UNC or the current drive's root).
+function M.is_absolute(p, win)
+  if type(p) ~= "string" then
+    return false
+  end
+  if not windows(win) then
+    return p:sub(1, 1) == "/"
+  end
+  return p:match("^%a:[/\\]") ~= nil or p:match("^[/\\]") ~= nil
+end
+
+-- `p` resolved against `dir` unless it is absolute.
+function M.join(dir, p, win)
+  if not windows(win) then
+    if p:sub(1, 1) == "/" then
+      return p
+    end
+    return dir .. "/" .. p
+  end
+  if M.is_absolute(p, true) then
+    return M.normalize(p, true)
+  end
+  return M.normalize(dir .. "/" .. p, true)
+end
+
+-- Canonical form: absolute, symlink-resolved, no trailing slash, in the
+-- spelling `normalize` gives.  Returns nil only for nil / empty /
+-- non-string input.  For non-existent paths (e.g. in-flight delete
+-- events), falls back to the absolute-only form so callers can still key
+-- tombstones / lookups.
 function M.canonical(p)
   if type(p) ~= "string" or p == "" then
     return nil
   end
   local abs = vim.fn.fnamemodify(p, ":p"):gsub("/$", "")
   local resolved = vim.loop.fs_realpath(abs)
-  return resolved or abs
+  return M.normalize(resolved or abs)
 end
 
 -- The loaded buffer holding the file at `path`, or nil.
