@@ -231,7 +231,8 @@ do
   vim.fn.mkdir(home, "p")
   local saved_home = vim.env.HOME
   vim.env.HOME = home
-  assert(vim.fn.expand("~") == home, "test5: HOME override not applied")
+  local P = require("organ.path")
+  assert(P.normalize(vim.fn.expand("~")) == P.normalize(home), "test5: HOME override not applied")
   local fh = assert(io.open(home .. "/tilde.txt", "w"))
   fh:write("tilde")
   fh:close()

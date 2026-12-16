@@ -295,10 +295,7 @@ handlers["textDocument/definition"] = function(params)
       -- Relative `file:` targets resolve against the document's own
       -- directory (Emacs `org-link-expand-abbrev` + `expand-file-name`
       -- with `default-directory`), as organ.link does when following.
-      local full = vim.fn.expand(fpath)
-      if full:sub(1, 1) ~= "/" then
-        full = vim.fn.fnamemodify(path, ":h") .. "/" .. full
-      end
+      local full = require("organ.path").join(vim.fn.fnamemodify(path, ":h"), vim.fn.expand(fpath))
       full = vim.fn.simplify(full)
       local target_row = 1
       if anchor then
@@ -829,7 +826,8 @@ local function root_for(path)
   local org_dir = require("organ.buf_config").read(nil, "org_dir")
   if org_dir and org_dir ~= "" then
     org_dir = vim.fn.fnamemodify(org_dir, ":p"):gsub("/+$", "")
-    local full = vim.fn.fnamemodify(path, ":p")
+    org_dir = require("organ.path").normalize(org_dir) or org_dir
+    local full = require("organ.path").normalize(vim.fn.fnamemodify(path, ":p"))
     if full:sub(1, #org_dir) == org_dir then
       return org_dir
     end

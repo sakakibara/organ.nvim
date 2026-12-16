@@ -18,9 +18,9 @@ function M.should_handle(path, ignore_patterns)
   if type(path) ~= "string" or path == "" then
     return false
   end
-  if path:sub(1, 1) ~= "/" then
+  if not require("organ.path").is_absolute(path) then
     return false
-  end -- absolute paths only
+  end
   if not (path:match("%.org$") or path:match("%.org_archive$")) then
     return false
   end

@@ -346,7 +346,7 @@ function M.forget_body(h, path)
   if not stmt then
     error("forget prepare: " .. tostring(perr))
   end
-  stmt:bind_text(1, path)
+  stmt:bind_text(1, require("organ.path").normalize(path) or path)
   local rc = stmt:step()
   stmt:finalize()
   if rc ~= db.SQLITE_DONE then

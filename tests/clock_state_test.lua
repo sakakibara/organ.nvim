@@ -88,7 +88,11 @@ do
   })
   local s = state.load()
   assert(s and s.active == nil, "nested state flattened; got " .. vim.inspect(s))
-  assert(s.file_path == "/abs/n.org" and s.line_start == 3 and s.headline_id == "nested")
+  assert(
+    s.file_path == require("organ.path").canonical("/abs/n.org")
+      and s.line_start == 3
+      and s.headline_id == "nested"
+  )
   state.clear()
 end
 

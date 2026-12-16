@@ -32,14 +32,15 @@ end
 -- file name has no such directory, so it falls back to `org_dir`.
 function M.base_dir(bufnr)
   local dir = (require("organ.buf_config").read(bufnr, "attach") or {}).dir or "data"
+  local P = require("organ.path")
   dir = vim.fn.expand(dir)
-  if dir:match("^/") then
-    return dir
+  if P.is_absolute(dir) then
+    return P.normalize(dir)
   end
   local name = bufnr and vim.api.nvim_buf_is_valid(bufnr) and vim.api.nvim_buf_get_name(bufnr) or ""
   local anchor = (name ~= "") and vim.fn.fnamemodify(name, ":p:h")
     or vim.fn.expand(require("organ.buf_config").read(bufnr, "org_dir") or "~/org")
-  return anchor .. "/" .. dir
+  return P.join(anchor, dir)
 end
 
 -- Roots searched for an attachment directory that already exists when the
@@ -48,14 +49,15 @@ end
 function M.fallback_roots()
   local cfg = require("organ.buf_config")
   local dir = (cfg.read(nil, "attach") or {}).dir or "data"
-  if vim.fn.expand(dir):match("^/") then
+  local P = require("organ.path")
+  if P.is_absolute(vim.fn.expand(dir)) then
     return {}
   end
   local org_dir = cfg.read(nil, "org_dir")
   if type(org_dir) ~= "string" or org_dir == "" then
     return {}
   end
-  return { vim.fn.expand(org_dir) .. "/" .. vim.fn.expand(dir) }
+  return { P.join(vim.fn.expand(org_dir), vim.fn.expand(dir)) }
 end
 
 -- Return the attachment directory for the headline containing `line` in `bufnr`.
@@ -201,7 +203,7 @@ end
 function M.attach(bufnr, line, src_path)
   local attach_cfg = require("organ.buf_config").read(nil, "attach") or {}
 
-  src_path = vim.fn.fnamemodify(src_path, ":p")
+  src_path = require("organ.path").normalize(vim.fn.fnamemodify(src_path, ":p"))
   if not vim.loop.fs_stat(src_path) then
     return "no such file: " .. src_path
   end
