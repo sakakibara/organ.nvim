@@ -505,7 +505,16 @@ function M.dispatch(action)
     require("organ.buf").visit(action.file_path)
     vim.api.nvim_win_set_cursor(0, { action.line, 0 })
   elseif action.kind == "url" then
-    if vim.ui.open then
+    local runtime_open = vim.ui.open
+      and (debug.getinfo(vim.ui.open, "S").source or ""):find("[/\\]lua[/\\]vim[/\\]ui%.lua$")
+    if vim.fn.has("win32") == 1 and (runtime_open or not vim.ui.open) then
+      local shell_open = require("organ.shell_open")
+      shell_open.open(shell_open.encode_url(action.url), function(ok, err)
+        if not ok then
+          require("organ.notify").error("organ: cannot open " .. action.url .. ": " .. err)
+        end
+      end)
+    elseif vim.ui.open then
       vim.ui.open(action.url)
     else
       require("organ.notify").info("organ: url " .. action.url)
