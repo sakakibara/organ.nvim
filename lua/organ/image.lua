@@ -60,7 +60,7 @@ local function link_target_at_cursor(bufnr)
       target = target:gsub("^file:", "")
       if target:sub(1, 1) == "~" then
         target = vim.fn.expand(target)
-      elseif target:sub(1, 1) == "/" then
+      elseif require("organ.path").is_absolute(target) then
         -- already absolute
       elseif target:sub(1, 2) == "./" or target:sub(1, 3) == "../" then
         local cur_dir = vim.fn.expand("%:p:h")
@@ -154,7 +154,7 @@ local function resolve_target(target, bufnr)
   target = target:gsub("^file:", "")
   if target:sub(1, 1) == "~" then
     return vim.fn.expand(target)
-  elseif target:sub(1, 1) == "/" then
+  elseif require("organ.path").is_absolute(target) then
     return target
   elseif target:sub(1, 2) == "./" or target:sub(1, 3) == "../" then
     local cur_dir = vim.fn.expand("%:p:h")
