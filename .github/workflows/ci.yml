@@ -94,9 +94,9 @@ jobs:
         shell: bash
         run: |
           for t in db_test indexer_test agenda_buffer_test; do
-            echo "=== $t"; timeout 120 nvim --headless -l tests/$t.lua; echo "exit=$?"
+            echo "=== $t"; timeout 120 nvim --headless -l tests/$t.lua && echo exit=0 || echo "exit=$?"
           done
-          nvim --clean --headless --cmd "set rtp+=$(cygpath -m "$PWD")" -c 'lua io.stdout:write(vim.inspect({pcall(require, "organ.db")}) .. "\n")' -c qa; echo "exit=$?"
+          nvim --clean --headless --cmd "set rtp+=$(cygpath -m "$PWD")" -c 'lua io.stdout:write(vim.inspect({pcall(require, "organ.db")}) .. "\n")' -c qa || echo "exit=$?"
 
   autolink-oracle:
     # Differential check of the GFM extended-autolink importer against the
