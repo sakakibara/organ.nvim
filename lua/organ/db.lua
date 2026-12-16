@@ -47,6 +47,9 @@ local function load_lib()
   end
   if jit.os == "Windows" then
     table.insert(names, "sqlite3.dll")
+    table.insert(names, "libsqlite3-0")
+    -- Windows 10 and later ship SQLite as winsqlite3.dll.
+    table.insert(names, "winsqlite3")
   end
   local errs = {}
   for _, n in ipairs(names) do
