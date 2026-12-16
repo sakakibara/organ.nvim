@@ -9,7 +9,12 @@ TEST_DIR  := tests
 # Every target builds and loads the grammars from a data dir of its own,
 # never the one the developer's Neovim uses.
 export XDG_DATA_HOME := $(CURDIR)/$(TEST_DIR)/.tmp/xdg-data
-GRAMMAR   := $(XDG_DATA_HOME)/nvim/organ/parser/org.so
+# Neovim's data directory is nvim-data on Windows.
+NVIM_DATA := nvim
+ifeq ($(OS),Windows_NT)
+NVIM_DATA := nvim-data
+endif
+GRAMMAR   := $(XDG_DATA_HOME)/$(NVIM_DATA)/organ/parser/org.so
 DEPS_DIR  := $(TEST_DIR)/deps
 
 .PHONY: help deps demo-deps grammar test test-only test-fold test-behavioral lint lint-md lint-doc clean \
@@ -47,7 +52,7 @@ demo-deps:
 	@bash scripts/demo-deps.sh
 
 # Fetch + build the pinned tree-sitter grammars into
-# $(XDG_DATA_HOME)/nvim/organ/parser/.  Nothing is vendored:
+# $(XDG_DATA_HOME)/$(NVIM_DATA)/organ/parser/.  Nothing is vendored:
 # grammar_install fetches tree-sitter-organ and tree-sitter-organ-inline
 # at the revisions it pins and compiles them locally; ORGAN_GRAMMAR_SRC
 # builds local checkouts instead (see CONTRIBUTING.md).
