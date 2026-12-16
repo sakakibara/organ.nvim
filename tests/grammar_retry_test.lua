@@ -288,27 +288,23 @@ local function of_level(level)
   return out
 end
 
--- Another Neovim's install, simulated by an flock on a second open file
--- description, which conflicts even within one process.
-local ffi = require("ffi")
-pcall(ffi.cdef, "int flock(int fd, int operation);")
+-- Another Neovim's install, simulated by locking a second open of the
+-- lock file, which conflicts even within one process.
+local lock_file = require("organ.grammar_install")._lock_file
 local lock = vim.fn.stdpath("data") .. "/organ/install.lock"
 local function hold_lock()
   vim.fn.mkdir(vim.fn.fnamemodify(lock, ":h"), "p")
-  local fd = assert(vim.uv.fs_open(lock, "a+", 420))
-  assert(ffi.C.flock(fd, 6) == 0, "could not take the lock")
+  local fd = assert(lock_file(lock), "could not take the lock")
   vim.uv.fs_ftruncate(fd, 0)
   vim.uv.fs_write(fd, tostring(vim.uv.os_getppid()))
   return fd
 end
 local function lock_free()
-  local fd = vim.uv.fs_open(lock, "a+", 420)
-  if not fd then
-    return true
+  local fd, busy = lock_file(lock)
+  if fd then
+    vim.uv.fs_close(fd)
   end
-  local free = ffi.C.flock(fd, 6) == 0
-  vim.uv.fs_close(fd)
-  return free
+  return not busy
 end
 
 if case == "present" then
@@ -468,10 +464,8 @@ elseif case == "stale_lock" then
   vim.fn.mkdir(vim.fn.fnamemodify(lock, ":h"), "p")
   local script = sandbox .. "/holder.lua"
   vim.fn.writefile({
-    'local ffi = require("ffi")',
-    'ffi.cdef("int flock(int fd, int operation);")',
-    ("local fd = vim.uv.fs_open(%q, 'a+', 420)"):format(lock),
-    "assert(ffi.C.flock(fd, 6) == 0)",
+    ("vim.opt.rtp:prepend(%q)"):format(root),
+    ("local fd = assert(require('organ.grammar_install')._lock_file(%q))"):format(lock),
     "vim.uv.fs_write(fd, tostring(vim.uv.os_getpid()))",
     'io.write("held\\n") io.flush()',
     "vim.uv.sleep(60000)",

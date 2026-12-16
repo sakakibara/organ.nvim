@@ -253,12 +253,15 @@ local function sleep(ms)
 end
 
 -- Another Neovim building into the same clones would `git clean` under
--- this one's make.  An flock on the lock file serializes them, and the
--- kernel drops it when its holder exits, however it exits.  The file
--- records the holder's pid for messages only.
+-- this one's make.  A lock on the lock file serializes them, and the
+-- system drops it when its holder exits, however it exits: an flock, or
+-- on Windows an open that shares the file with no one.  The file records
+-- the holder's pid for messages only.
 local ffi = require("ffi")
 pcall(ffi.cdef, "int flock(int fd, int operation);")
 local LOCK_EX, LOCK_NB = 2, 4
+local UV_FS_O_EXLOCK = 0x10000000
+local IS_WINDOWS = vim.fn.has("win32") == 1
 local LOCK_WAIT_MS = 20 * 60 * 1000
 local _lock_fd
 
@@ -277,18 +280,37 @@ local function holder()
   return pid
 end
 
--- True when held now, false when another process holds it.  A filesystem
--- without flock support cannot serialize installs, so it does not block
--- them either.
-local function try_lock()
-  mkdir_p(vim.fn.fnamemodify(lock_path(), ":h"))
-  local fd = vim.uv.fs_open(lock_path(), "a+", 420)
+-- Locks `path` without waiting: the open fd, or nil and whether another
+-- process holds the lock.
+function M._lock_file(path)
+  if IS_WINDOWS then
+    local c = vim.uv.constants
+    local flags = bit.bor(c.O_RDWR, c.O_CREAT, UV_FS_O_EXLOCK)
+    local fd, _, code = vim.uv.fs_open(path, flags, 420)
+    if not fd then
+      return nil, code == "EBUSY"
+    end
+    return fd
+  end
+  local fd = vim.uv.fs_open(path, "a+", 420)
   if not fd then
-    return true
+    return nil, false
   end
   if ffi.C.flock(fd, LOCK_EX + LOCK_NB) ~= 0 then
     local busy = ffi.errno() == -vim.uv.errno.EAGAIN
     vim.uv.fs_close(fd)
+    return nil, busy
+  end
+  return fd
+end
+
+-- True when held now, false when another process holds it.  A filesystem
+-- that cannot lock cannot serialize installs, so it does not block them
+-- either.
+local function try_lock()
+  mkdir_p(vim.fn.fnamemodify(lock_path(), ":h"))
+  local fd, busy = M._lock_file(lock_path())
+  if not fd then
     return not busy
   end
   vim.uv.fs_ftruncate(fd, 0)
