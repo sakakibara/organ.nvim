@@ -145,15 +145,15 @@ function M.resolve(target_text, opts)
 end
 
 local function expand_file_path(path, source_file_path)
+  local P = require("organ.path")
   path = vim.fn.expand(path) -- handles ~ and $VAR
-  if path:sub(1, 1) == "/" then
-    return path
-  end -- already absolute
-  if source_file_path and source_file_path ~= "" then
-    local dir = vim.fn.fnamemodify(source_file_path, ":h")
-    return dir .. "/" .. path
+  if P.is_absolute(path) then
+    return P.normalize(path)
   end
-  return vim.fn.fnamemodify(path, ":p") -- cwd-relative fallback
+  if source_file_path and source_file_path ~= "" then
+    return P.join(vim.fn.fnamemodify(source_file_path, ":h"), path)
+  end
+  return P.normalize(vim.fn.fnamemodify(path, ":p")) -- cwd-relative fallback
 end
 
 -- Turn a target text into an action record. Callers handle UI side-effects.

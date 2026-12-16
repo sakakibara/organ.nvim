@@ -88,7 +88,10 @@ end
 -- No source_file_path → cwd-relative fallback (fnamemodify :p).
 do
   local a = link.open("file:cwdrel.org", nil)
-  assert(a.path:sub(1, 1) == "/", "cwd-relative should yield absolute path; got " .. a.path)
+  assert(
+    require("organ.path").is_absolute(a.path),
+    "cwd-relative should yield absolute path; got " .. a.path
+  )
   assert(a.path:match("/cwdrel%.org$"), "expected suffix /cwdrel.org; got " .. a.path)
 end
 
