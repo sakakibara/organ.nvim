@@ -150,4 +150,30 @@ end
 -- vim.diff gives the same hunks there.
 M.diff = vim.text and vim.text.diff or vim.diff
 
+-- nvim 0.12: delete when 0.12 leaves the range.  Before 0.13, vim.ui.open
+-- on Windows hands its target to `cmd.exe /c start` without escaping it
+-- (0.11.6 to 0.12.x) or opens it with rundll32 (up to 0.11.5).  For the
+-- runtime's own vim.ui.open this runs 0.13's command with 0.13's escaping:
+-- cmd.exe metacharacters are caret-escaped unless the target holds
+-- whitespace or a quote, in which case libuv quotes it.
+function M.cmd_escape(target)
+  if target:find('[%s"]') then
+    return target
+  end
+  return (target:gsub("([&|<>^%%!])", "^%1"))
+end
+
+local function runtime_ui_open()
+  local info = debug.getinfo(vim.ui.open, "S")
+  return info ~= nil and (info.source or ""):find("[/\\]lua[/\\]vim[/\\]ui%.lua$") ~= nil
+end
+
+--- vim.ui.open(target), returning what it returns.
+function M.ui_open(target)
+  if vim.fn.has("win32") == 1 and vim.fn.has("nvim-0.13") == 0 and runtime_ui_open() then
+    return vim.ui.open(M.cmd_escape(target), { cmd = { "cmd.exe", "/c", "start", "" } })
+  end
+  return vim.ui.open(target)
+end
+
 return M
