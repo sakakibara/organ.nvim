@@ -489,9 +489,11 @@ local function build_grammar(src_dir)
   -- Plain `make` runs the C compile against the committed sources.
   -- Maintainers regenerate parser.c after grammar.js edits via the
   -- repo's Makefile target `make generate`; that pull does need
-  -- npm but it's an upstream concern, not a user concern.
+  -- npm but it's an upstream concern, not a user concern.  PLATFORM
+  -- names the build directory organ reads the result from, which the
+  -- Makefile's own uname guess gets wrong on Windows.
   progress("running make in " .. vim.fn.fnamemodify(src_dir, ":t"))
-  return run({ "make" }, src_dir)
+  return run({ "make", "PLATFORM=" .. _platform_triple() }, src_dir)
 end
 
 -- Install a freshly-built parser at `dst`.  Two macOS landmines to

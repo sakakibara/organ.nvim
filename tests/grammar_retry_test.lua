@@ -992,7 +992,7 @@ elseif case == "failure" then
   local w = warns[1].msg
   local log = vim.fn.stdpath("data") .. "/organ/grammar-install.log"
   assert(
-    w:find("tree-sitter-organ build failed: make exited 69", 1, true),
+    w:find("tree-sitter-organ build failed: make PLATFORM=" .. plat .. " exited 69", 1, true),
     "names grammar + first error line: " .. w
   )
   assert(not w:find("Xcode", 1, true), "only the first error line belongs in the warning: " .. w)
@@ -1003,7 +1003,11 @@ elseif case == "failure" then
   assert(not highlighted(b1), "failed install must leave the buffer unhighlighted")
   local logged = table.concat(vim.fn.readfile(log), "\n")
   assert(
-    logged:find("ERROR: tree-sitter-organ build failed: make exited 69", 1, true),
+    logged:find(
+      "ERROR: tree-sitter-organ build failed: make PLATFORM=" .. plat .. " exited 69",
+      1,
+      true
+    ),
     "log keeps the ERROR line"
   )
   assert(logged:find("Xcode license", 1, true), "log keeps the full error")
