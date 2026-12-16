@@ -145,15 +145,15 @@ function M.resolve(target_text, opts)
 end
 
 local function expand_file_path(path, source_file_path)
-  local P = require("organ.path")
   path = vim.fn.expand(path) -- handles ~ and $VAR
-  if P.is_absolute(path) then
-    return P.normalize(path)
-  end
+  if path:sub(1, 1) == "/" then
+    return path
+  end -- already absolute
   if source_file_path and source_file_path ~= "" then
-    return P.join(vim.fn.fnamemodify(source_file_path, ":h"), path)
+    local dir = vim.fn.fnamemodify(source_file_path, ":h")
+    return dir .. "/" .. path
   end
-  return P.normalize(vim.fn.fnamemodify(path, ":p")) -- cwd-relative fallback
+  return vim.fn.fnamemodify(path, ":p") -- cwd-relative fallback
 end
 
 -- Turn a target text into an action record. Callers handle UI side-effects.
@@ -505,11 +505,15 @@ function M.dispatch(action)
     require("organ.buf").visit(action.file_path)
     vim.api.nvim_win_set_cursor(0, { action.line, 0 })
   elseif action.kind == "url" then
-    if vim.fn.has("win32") == 1 then
-      local ok, err = require("organ.shell_open").open(action.url)
-      if not ok then
-        require("organ.notify").error("organ: cannot open " .. action.url .. ": " .. err)
-      end
+    local runtime_open = vim.ui.open
+      and (debug.getinfo(vim.ui.open, "S").source or ""):find("[/\\]lua[/\\]vim[/\\]ui%.lua$")
+    if vim.fn.has("win32") == 1 and (runtime_open or not vim.ui.open) then
+      local shell_open = require("organ.shell_open")
+      shell_open.open(shell_open.encode_url(action.url), function(ok, err)
+        if not ok then
+          require("organ.notify").error("organ: cannot open " .. action.url .. ": " .. err)
+        end
+      end)
     elseif vim.ui.open then
       vim.ui.open(action.url)
     else

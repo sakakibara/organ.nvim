@@ -60,7 +60,7 @@ local function link_target_at_cursor(bufnr)
       target = target:gsub("^file:", "")
       if target:sub(1, 1) == "~" then
         target = vim.fn.expand(target)
-      elseif require("organ.path").is_absolute(target) then
+      elseif target:sub(1, 1) == "/" then
         -- already absolute
       elseif target:sub(1, 2) == "./" or target:sub(1, 3) == "../" then
         local cur_dir = vim.fn.expand("%:p:h")
@@ -78,13 +78,18 @@ local function link_target_at_cursor(bufnr)
   end
 end
 
-local function open_in_system(path)
+local function open_in_system(path, on_done)
   if vim.fn.has("win32") == 1 then
-    local ok, err = require("organ.shell_open").open((path:gsub("/", "\\")))
-    if not ok then
-      require("organ.notify").error("organ: cannot open " .. path .. ": " .. err)
-    end
-    return ok
+    local native = path:gsub("/", "\\")
+    require("organ.shell_open").open(native, function(ok, err)
+      if not ok then
+        require("organ.notify").error("organ: cannot open " .. native .. ": " .. err)
+      end
+      if on_done then
+        on_done(ok, err)
+      end
+    end)
+    return true
   end
   local opener
   if vim.fn.has("mac") == 1 then
@@ -149,7 +154,7 @@ local function resolve_target(target, bufnr)
   target = target:gsub("^file:", "")
   if target:sub(1, 1) == "~" then
     return vim.fn.expand(target)
-  elseif require("organ.path").is_absolute(target) then
+  elseif target:sub(1, 1) == "/" then
     return target
   elseif target:sub(1, 2) == "./" or target:sub(1, 3) == "../" then
     local cur_dir = vim.fn.expand("%:p:h")
