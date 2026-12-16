@@ -93,7 +93,8 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          find tests/.tmp -maxdepth 5 | head -60
+          find tests/.tmp -maxdepth 5 2>&1 | head -60 || true
+          find /d /c -maxdepth 6 -path "*xdg-data*" 2>/dev/null | head -20 || true
           XDG_DATA_HOME="$PWD/tests/.tmp/xdg-data" nvim --clean --headless --cmd "set rtp+=$PWD" -c 'lua io.stdout:write(vim.fn.stdpath("data") .. "\n" .. vim.inspect({require("organ.grammar_install").install()}) .. "\n")' -c qa 2>&1 | tail -30
           cat tests/.tmp/xdg-data/nvim-data/organ/grammar-install.log 2>/dev/null | tail -40
 

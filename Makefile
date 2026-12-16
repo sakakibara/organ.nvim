@@ -6,14 +6,17 @@
 NVIM      ?= nvim
 TEST_DIR  := tests
 
-# Every target builds and loads the grammars from a data dir of its own,
-# never the one the developer's Neovim uses.
-export XDG_DATA_HOME := $(CURDIR)/$(TEST_DIR)/.tmp/xdg-data
-# Neovim's data directory is nvim-data on Windows.
+# On Windows, Neovim needs a Windows path for the checkout, which MSYS2's
+# make does not give, and names its data directory nvim-data.
+ROOT      := $(CURDIR)
 NVIM_DATA := nvim
 ifeq ($(OS),Windows_NT)
+ROOT      := $(shell cygpath -m '$(CURDIR)' 2>/dev/null || echo '$(CURDIR)')
 NVIM_DATA := nvim-data
 endif
+# Every target builds and loads the grammars from a data dir of its own,
+# never the one the developer's Neovim uses.
+export XDG_DATA_HOME := $(ROOT)/$(TEST_DIR)/.tmp/xdg-data
 GRAMMAR   := $(XDG_DATA_HOME)/$(NVIM_DATA)/organ/parser/org.so
 DEPS_DIR  := $(TEST_DIR)/deps
 
@@ -57,7 +60,7 @@ demo-deps:
 # at the revisions it pins and compiles them locally; ORGAN_GRAMMAR_SRC
 # builds local checkouts instead (see CONTRIBUTING.md).
 grammar:
-	@$(NVIM) --clean --headless --cmd "set rtp+=$(CURDIR)" \
+	@$(NVIM) --clean --headless --cmd "set rtp+=$(ROOT)" \
 	  -c 'lua local ok, err = require("organ.grammar_install").install(); if not ok then io.stdout:write("grammar install failed: " .. tostring(err) .. "\n"); os.exit(1) end' \
 	  -c 'qa' 2>/dev/null
 	@test -f "$(GRAMMAR)" || (echo "grammar build failed: $(GRAMMAR) not found" && exit 1)
