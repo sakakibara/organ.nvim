@@ -46,7 +46,10 @@ local function load_lib()
     table.insert(names, "libsqlite3.so.0")
   end
   if jit.os == "Windows" then
-    table.insert(names, "sqlite3.dll")
+    -- The system's own SQLite (Windows 10 and later) comes first: a
+    -- sqlite3.dll found on PATH is whatever some application bundled,
+    -- and one such build crashes on open.
+    names = { "winsqlite3", "sqlite3", "libsqlite3", "libsqlite3-0" }
   end
   local errs = {}
   for _, n in ipairs(names) do
